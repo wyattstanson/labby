@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Could not read that file{% endblock %}
+{% block content %}
+
+<div class="card" style="border-left:5px solid var(--amber)">
+  <h2 style="margin-top:0">We could not read that file</h2>
+  <p>{{ message }}</p>
+  <p style="margin-bottom:0"><a href="/">Try another file</a></p>
+</div>
+
+{% endblock %}

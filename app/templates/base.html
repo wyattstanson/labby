@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Lab Report Explainer{% endblock %}</title>
+<!-- No external stylesheets, fonts or scripts. A page about someone's blood
+     results should not be making requests to anyone else's server. -->
+<style>
+  :root {
+    --ink: #16314f; --body: #27333f; --muted: #5b6770;
+    --line: #dde4e8; --bg: #f6f8f9; --card: #ffffff;
+    --teal: #0f766e;
+    --green: #0f766e; --green-bg: #ecfdf5; --green-line: #a7f3d0;
+    --amber: #b45309; --amber-bg: #fffbeb; --amber-line: #fde68a;
+    --red: #b91c1c;   --red-bg: #fef2f2;   --red-line: #fecaca;
+    --crit: #7f1d1d;  --crit-bg: #fee2e2;  --crit-line: #f87171;
+    --grey: #6b7280;  --grey-bg: #f9fafb;  --grey-line: #e5e7eb;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--body);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 32px 20px 72px; }
+  header.site { border-bottom: 2px solid var(--teal); padding-bottom: 14px;
+                margin-bottom: 28px; }
+  header.site h1 { margin: 0; font-size: 1.4rem; color: var(--ink);
+                   letter-spacing: -0.01em; }
+  header.site p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+  h2 { font-size: 1.05rem; color: var(--ink); margin: 32px 0 12px; }
+  a { color: var(--teal); }
+  a:focus-visible, button:focus-visible, input:focus-visible,
+  label:focus-within { outline: 3px solid var(--teal); outline-offset: 2px; }
+
+  .card { background: var(--card); border: 1px solid var(--line);
+          border-radius: 10px; padding: 20px 22px; }
+  .notice { font-size: 0.85rem; color: var(--muted); border-left: 3px solid var(--line);
+            padding: 2px 0 2px 12px; margin: 10px 0; }
+
+  .urgent { background: var(--crit-bg); border: 2px solid var(--crit-line);
+            border-radius: 10px; padding: 18px 20px; margin-bottom: 24px; }
+  .urgent strong { color: var(--crit); display: block; margin-bottom: 6px;
+                   font-size: 1.05rem; }
+
+  .finding { border: 1px solid var(--line); border-left-width: 5px;
+             border-radius: 8px; background: var(--card);
+             padding: 16px 18px; margin-bottom: 12px;
+             transition: box-shadow .15s ease; }
+  .finding:hover { box-shadow: 0 2px 10px rgba(22,49,79,.07); }
+  .finding.green { border-left-color: var(--green); }
+  .finding.amber { border-left-color: var(--amber); background: var(--amber-bg); }
+  .finding.red { border-left-color: var(--red); background: var(--red-bg); }
+  .finding.critical { border-left-color: var(--crit); background: var(--crit-bg); }
+  .finding.grey { border-left-color: var(--grey); background: var(--grey-bg); }
+
+  .row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .name { font-weight: 600; color: var(--ink); }
+  .value { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ref { color: var(--muted); font-size: 0.85rem; margin-left: auto; }
+  .pill { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .06em;
+          font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+  .pill.green { color: var(--green); background: var(--green-bg); }
+  .pill.amber { color: var(--amber); background: #fef3c7; }
+  .pill.red { color: var(--red); background: #fee2e2; }
+  .pill.critical { color: #fff; background: var(--crit); }
+  .pill.grey { color: var(--grey); background: var(--grey-line); }
+  .explain { margin: 10px 0 0; font-size: 0.93rem; }
+  .lifestyle { margin: 10px 0 0; font-size: 0.88rem; color: var(--ink);
+               background: rgba(15,118,110,.06); border-radius: 6px;
+               padding: 9px 12px; }
+  .lifestyle b { color: var(--teal); }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 4px; }
+  .chip { font-size: 0.8rem; padding: 4px 11px; border-radius: 999px;
+          border: 1px solid var(--line); background: var(--card); }
+
+  table.skipped { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  table.skipped th, table.skipped td { text-align: left; padding: 7px 10px;
+    border-bottom: 1px solid var(--line); }
+  table.skipped th { color: var(--muted); font-weight: 600; }
+
+  footer { margin-top: 40px; font-size: 0.82rem; color: var(--muted);
+           border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="site">
+    <h1>Lab Report Explainer</h1>
+    <p>What your blood test actually says, in plain language</p>
+  </header>
+  {% block content %}{% endblock %}
+  <footer>
+    <p>Your file is read in memory and discarded when this page finishes
+       loading. It is never saved, and nothing from it is logged.</p>
+    {% block footnote %}{% endblock %}
+  </footer>
+</div>
+</body>
+</html>

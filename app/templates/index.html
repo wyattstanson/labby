@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block content %}
+
+<div class="card">
+  <p style="margin-top:0">
+    Upload the PDF your lab sent you. You will get back what each value
+    measures, whether yours sits inside the range printed on your own report,
+    and what tends to move it.
+  </p>
+
+  <form action="/analyse" method="post" enctype="multipart/form-data">
+    <p>
+      <label for="report" style="display:block;font-weight:600;color:var(--ink);
+             margin-bottom:6px">Your lab report (PDF)</label>
+      <input id="report" name="report" type="file" accept="application/pdf"
+             required style="font:inherit;padding:10px;border:1px dashed
+             var(--line);border-radius:8px;width:100%;background:var(--bg)">
+    </p>
+    <button type="submit" style="font:inherit;font-weight:600;color:#fff;
+            background:var(--teal);border:0;border-radius:8px;
+            padding:11px 22px;cursor:pointer">Explain my report</button>
+  </form>
+</div>
+
+<h2>What this does, and what it refuses to do</h2>
+<div class="card">
+  <p style="margin-top:0"><strong>No model decides whether a value is
+     abnormal.</strong> That comparison is arithmetic, done against the
+     reference range printed on your own report, because laboratories
+     calibrate their tests differently and a textbook range can quietly
+     disagree with yours.</p>
+  <p>It will not diagnose you, will not suggest medicines or doses, and will
+     not tell you what condition you have. It explains what each measurement
+     is and which way yours points, so that your appointment starts from a
+     better place.</p>
+  <p style="margin-bottom:0">Digital PDFs only for now. A scan or a photo of a
+     printout cannot be read yet, and you will be told so rather than shown an
+     empty result.</p>
+</div>
+
+{% endblock %}
+{% block footnote %}
+<p>Pre-release: the critical-value limits have not yet been reviewed by a
+   clinician. Do not rely on this for medical decisions.</p>
+{% endblock %}
