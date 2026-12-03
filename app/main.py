@@ -16,7 +16,8 @@ from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from labexplain.models import COLOUR, Tier
+from labexplain.display import gauge
+from labexplain.models import COLOUR, RangeSource, Tier
 from labexplain.pipeline import UnreadableReport, analyse
 from labexplain.units import display as display_unit
 
@@ -26,7 +27,8 @@ PDF_MAGIC = b"%PDF-"
 
 app = FastAPI(title="Lab Report Explainer", docs_url=None, redoc_url=None)
 templates = Jinja2Templates(directory=str(BASE / "templates"))
-templates.env.globals.update(COLOUR=COLOUR, Tier=Tier, unit=display_unit)
+templates.env.globals.update(COLOUR=COLOUR, Tier=Tier, RangeSource=RangeSource,
+                             unit=display_unit, gauge=gauge)
 
 
 @app.get("/", response_class=HTMLResponse)

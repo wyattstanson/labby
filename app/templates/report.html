@@ -1,81 +1,114 @@
 {% extends "base.html" %}
 {% block title %}Your report explained{% endblock %}
 {% set ex = report.explanation %}
+{% set c = report.counts %}
+{% set total = report.findings|length %}
 {% block content %}
 
 {% if ex.urgent %}
-<div class="urgent" role="alert">
-  <strong>This needs attention today</strong>
-  {{ ex.urgent }}
+<div class="alert" role="alert">
+  <h2>This needs attention today</h2>
+  <p>{{ ex.urgent }}</p>
 </div>
 {% endif %}
 
-<div class="card">
-  <p style="margin:0;font-size:1.05rem;color:var(--ink)">{{ ex.headline }}</p>
-  <div class="chips">
-    {% set c = report.counts %}
-    {% if c.critical %}<span class="chip pill critical">{{ c.critical }} critical</span>{% endif %}
-    {% if c.out_of_range %}<span class="chip pill red">{{ c.out_of_range }} out of range</span>{% endif %}
-    {% if c.borderline %}<span class="chip pill amber">{{ c.borderline }} borderline</span>{% endif %}
-    {% if c.in_range %}<span class="chip pill green">{{ c.in_range }} in range</span>{% endif %}
-    {% if c.unknown %}<span class="chip pill grey">{{ c.unknown }} not judged</span>{% endif %}
+<section class="card sum">
+  <h1>{{ ex.headline }}</h1>
+
+  {% if total %}
+  {# The bar is decoration for the list below it, which says the same thing in
+     words, so it is hidden from assistive tech rather than given a label. #}
+  <div class="sum-bar" aria-hidden="true">
+    {%- for cls, n in [('critical', c.critical), ('red', c.out_of_range),
+                       ('amber', c.borderline), ('green', c.in_range),
+                       ('grey', c.unknown)] -%}
+      {%- if n %}<span class="s-{{ cls }}" style="--i:{{ loop.index0 }};width:{{ (n * 100 / total)|round(2) }}%"></span>{% endif -%}
+    {%- endfor -%}
   </div>
-  <p class="notice" style="margin-bottom:0">Read from
-     <em>{{ report.source }}</em>: {{ report.rows_read }} rows,
-     {{ report.findings|length }} explained.</p>
-</div>
+  <ul class="keys">
+    {% if c.critical %}<li class="pill critical">{{ c.critical }} critical</li>{% endif %}
+    {% if c.out_of_range %}<li class="pill red">{{ c.out_of_range }} out of range</li>{% endif %}
+    {% if c.borderline %}<li class="pill amber">{{ c.borderline }} borderline</li>{% endif %}
+    {% if c.in_range %}<li class="pill green">{{ c.in_range }} in range</li>{% endif %}
+    {% if c.unknown %}<li class="pill grey">{{ c.unknown }} not judged</li>{% endif %}
+  </ul>
+  {% endif %}
+
+  <p class="srow">Read from <em>{{ report.source }}</em> &middot;
+    {{ report.rows_read }} rows found &middot; {{ total }} explained</p>
+</section>
 
 {% for panel, items in report.grouped_items %}
-<h2>{{ panel }}</h2>
+<h2 class="panel-h">{{ panel }}</h2>
 {% for item in items %}
   {% set f = item.finding %}
-  <article class="finding {{ f.colour }}">
-    <div class="row">
-      <span class="name">{{ f.display }}</span>
-      <span class="value">{{ '%g'|format(f.value) }} {{ unit(f.unit) }}</span>
-      <span class="pill {{ f.colour }}">
+  {% set g = gauge(f) %}
+  <article class="f {{ f.colour }}" style="--i:{{ loop.index0 }}">
+    <div class="f-top">
+      <span class="f-name">{{ f.display }}</span>
+      <span class="pill">
         {%- if f.tier == Tier.IN_RANGE %}in range
         {%- elif f.tier == Tier.BORDERLINE %}{{ f.band_label or 'borderline' }}
         {%- elif f.tier == Tier.CRITICAL %}critical
         {%- elif f.tier == Tier.UNKNOWN %}not judged
         {%- else %}{{ f.direction }}{% endif -%}
       </span>
-      {% if f.observation.ref %}
-      <span class="ref">range on your report:
-        {{ f.observation.ref.describe(unit(f.unit)) }}</span>
-      {% endif %}
+      <span class="f-val">{{ '%g'|format(f.value) }}<span class="f-unit">{{ unit(f.unit) }}</span></span>
     </div>
-    <p class="explain">{{ item.text }}</p>
+
+    {% if g %}
+    {# Where this value sits inside its reference range. The band is the range,
+       the marker is the measurement; a test asserts the marker can never fall
+       on the wrong side of the band for the tier shown beside it. #}
+    <div class="gauge{% if g.open_low %} open-l{% endif %}{% if g.open_high %} open-r{% endif %}"
+         style="--i:{{ loop.index0 }}" aria-hidden="true">
+      <div class="gauge-track">
+        <div class="gauge-band" style="left:{{ g.band_start }}%;width:{{ g.band_width }}%"></div>
+      </div>
+      <div class="gauge-marker" style="left:{{ g.marker }}%"></div>
+    </div>
+    {% endif %}
+
+    {% if f.observation.ref %}
+    <p class="f-ref">Reference <b>{{ f.observation.ref.describe(unit(f.unit)) }}</b>
+      &mdash; {{ 'range on your report' if f.observation.ref.source == RangeSource.REPORT
+                 else 'our own reference range, because none was printed' }}</p>
+    {% endif %}
+
+    <div class="f-body"><p>{{ item.text }}</p></div>
+
     {% if item.lifestyle %}
-    <p class="lifestyle"><b>What tends to move it:</b> {{ item.lifestyle }}</p>
+    <div class="f-tips">
+      <h3>What tends to move it</h3>
+      <p>{{ item.lifestyle }}</p>
+    </div>
     {% endif %}
   </article>
 {% endfor %}
 {% endfor %}
 
 {% if ex.unexplained %}
-<h2>Rows we did not explain</h2>
-<div class="card">
-  <p style="margin-top:0;font-size:0.9rem;color:var(--muted)">
-    These were on your report but are outside what this tool covers. Nothing
-    is hidden from you, so they are listed with the reason.</p>
-  <table class="skipped">
-    <tr><th>Row</th><th>Why</th></tr>
-    {% for label, why in ex.unexplained %}
-    <tr><td>{{ label }}</td><td>{{ why }}</td></tr>
-    {% endfor %}
+<h2 class="panel-h">Rows we did not explain</h2>
+<div class="card note">
+  <p class="lead-in">These were on your report but fall outside what this tool
+    covers. Nothing is dropped silently, so each one is listed with the reason.</p>
+  <table class="tbl">
+    <thead><tr><th>Row</th><th>Why</th></tr></thead>
+    <tbody>
+      {% for label, why in ex.unexplained %}
+      <tr><td>{{ label }}</td><td>{{ why }}</td></tr>
+      {% endfor %}
+    </tbody>
   </table>
 </div>
 {% endif %}
 
-<h2>Before you act on any of this</h2>
-<div class="card">
-  <p style="margin:0">{{ ex.disclaimer }}</p>
-</div>
+<h2 class="panel-h">Before you act on any of this</h2>
+<div class="card note">{{ ex.disclaimer }}</div>
+{% if ex.notice %}<div class="card note">{{ ex.notice }}</div>{% endif %}
 
-<p style="margin-top:24px"><a href="/">Explain another report</a></p>
-
-{% endblock %}
-{% block footnote %}
-{% if ex.notice %}<p>{{ ex.notice }}</p>{% endif %}
+<a class="back" href="/">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m0 0 5-5m-5 5 5 5"/></svg>
+  Explain another report
+</a>
 {% endblock %}

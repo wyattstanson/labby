@@ -22,10 +22,11 @@ explained report back.
 | Explanation layer (offline, LLM-pluggable) | done |
 | Generated-number validator | done |
 | Web upload-to-results app | done |
+| Range-position bars, drag-and-drop, light and dark | done |
 | OCR for scanned reports | not started |
 | Trend view across reports | not started |
 
-155 tests pass.
+173 tests pass.
 
 ```
 D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
@@ -83,12 +84,27 @@ measurements, both of which it wrongly did at first: digits inside names
 
 Critical findings get a fixed, non-generated banner and no lifestyle advice.
 
+## The results page
+
+A reference range printed as two numbers makes the reader do arithmetic. Each
+value is drawn instead as a marker on a track, with the reference range as a
+green band, so "just outside" and "a long way outside" look different at a
+glance. The geometry lives in `display.py`, deliberately apart from
+`classify.py`: a drawing bug must never be able to change a tier. A test
+asserts the marker can never land on the wrong side of the band for the tier
+shown beside it.
+
+The whole interface is one inline stylesheet and one inline script. No build
+step, no framework, no external font. That is a privacy constraint before it
+is a performance one, and a test enforces it.
+
 ## Privacy
 
 The uploaded PDF is read from memory and discarded when the request ends.
 Nothing is written to disk, there is no database, and the pages load no
 external stylesheets, fonts or scripts, so no third party learns that someone
-uploaded a blood test.
+uploaded a blood test. The chosen filename is written to the page with
+`textContent`, so a crafted name cannot inject markup.
 
 ## What is deliberately not done
 
@@ -126,11 +142,12 @@ labexplain/
   verify.py      rejects generated numbers nobody measured
   explain.py     composes prose from decided facts; the only place an LLM fits
   pipeline.py    analyse() : PDF in, explained report out
+  display.py     where a value sits in its range, as percentages
 app/
   main.py        FastAPI upload endpoint; in-memory only
   templates/     server-rendered HTML, no build step, no external requests
 tools/
   make_fixtures.py  synthetic lab PDFs plus ground-truth JSON
   demo.py           run the pipeline over one report
-tests/            155 tests
+tests/            173 tests
 ```

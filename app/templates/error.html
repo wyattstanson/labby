@@ -2,10 +2,16 @@
 {% block title %}Could not read that file{% endblock %}
 {% block content %}
 
-<div class="card" style="border-left:5px solid var(--amber)">
-  <h2 style="margin-top:0">We could not read that file</h2>
-  <p>{{ message }}</p>
-  <p style="margin-bottom:0"><a href="/">Try another file</a></p>
+<div class="card f amber" style="--i:0;padding:26px 28px 24px">
+  <div class="f-top">
+    <span class="f-name">We could not read that file</span>
+    <span class="pill">not read</span>
+  </div>
+  <div class="f-body"><p>{{ message }}</p></div>
+  <a class="back" href="/" style="margin-top:20px">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m0 0 5-5m-5 5 5 5"/></svg>
+    Try another file
+  </a>
 </div>
 
 {% endblock %}

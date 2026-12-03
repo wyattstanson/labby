@@ -1,45 +1,162 @@
 {% extends "base.html" %}
-{% block content %}
+{% block title %}Lab Report Explainer{% endblock %}
 
-<div class="card">
-  <p style="margin-top:0">
-    Upload the PDF your lab sent you. You will get back what each value
-    measures, whether yours sits inside the range printed on your own report,
-    and what tends to move it.
-  </p>
+{% block head %}
+<style>
+.hero{margin-bottom:30px}
+.eyebrow{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:620;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--accent);margin-bottom:14px;
+  animation:fade .7s var(--ease-out) backwards}
+.eyebrow::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent-2);
+  box-shadow:0 0 0 4px color-mix(in oklab,var(--accent-2) 24%,transparent)}
+.hero h1{font-size:clamp(33px,6vw,50px);font-weight:680;max-width:19ch;
+  animation:rise .7s var(--ease-out) 60ms backwards}
+.hero h1 em{background:linear-gradient(120deg,var(--accent),var(--accent-2));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+.lede{margin-top:18px;max-width:58ch;font-size:17.5px;color:var(--ink-2);
+  animation:rise .7s var(--ease-out) 130ms backwards}
 
-  <form action="/analyse" method="post" enctype="multipart/form-data">
-    <p>
-      <label for="report" style="display:block;font-weight:600;color:var(--ink);
-             margin-bottom:6px">Your lab report (PDF)</label>
-      <input id="report" name="report" type="file" accept="application/pdf"
-             required style="font:inherit;padding:10px;border:1px dashed
-             var(--line);border-radius:8px;width:100%;background:var(--bg)">
-    </p>
-    <button type="submit" style="font:inherit;font-weight:600;color:#fff;
-            background:var(--teal);border:0;border-radius:8px;
-            padding:11px 22px;cursor:pointer">Explain my report</button>
-  </form>
-</div>
+.upload{padding:12px;animation:rise .7s var(--ease-out) 200ms backwards}
+.drop{position:relative;display:grid;place-items:center;gap:7px;text-align:center;
+  padding:46px 24px;border-radius:15px;cursor:pointer;
+  border:2px dashed color-mix(in oklab,var(--accent) 34%,var(--line));
+  background:
+    radial-gradient(420px 170px at 50% 0%,color-mix(in oklab,var(--accent) 9%,transparent),transparent 72%),
+    var(--surface-2);
+  transition:border-color .22s var(--ease),background-color .22s var(--ease),transform .22s var(--ease)}
+.drop:hover{border-color:var(--accent)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop-ico{display:grid;place-items:center;width:54px;height:54px;border-radius:16px;color:#fff;
+  margin-bottom:6px;background:linear-gradient(140deg,var(--accent),var(--accent-2));
+  box-shadow:0 6px 18px -6px color-mix(in oklab,var(--accent) 80%,transparent);
+  transition:transform .3s var(--ease-out)}
+.drop-ico svg{width:26px;height:26px}
+.drop:hover .drop-ico{transform:translateY(-3px) scale(1.04)}
+.drop-t{font-size:18px;font-weight:620;letter-spacing:-.015em}
+.drop-s{font-size:14px;color:var(--ink-3)}
+.drop-s b{color:var(--accent);font-weight:620}
+.upload.over .drop{border-color:var(--accent-2);transform:scale(1.008);
+  background:color-mix(in oklab,var(--accent-2) 11%,var(--surface-2))}
+.upload.over .drop-ico{transform:translateY(-5px) scale(1.09)}
+.upload.ready .drop{border-style:solid;border-color:var(--ok);
+  background:color-mix(in oklab,var(--ok) 8%,var(--surface-2))}
+.upload.ready .drop-ico{background:linear-gradient(140deg,var(--ok),color-mix(in oklab,var(--ok) 60%,var(--accent-2)))}
+.drop-foot{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 12px 6px}
+.chosen{font-size:14px;color:var(--ink-3);margin-right:auto;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.upload.ready .chosen{color:var(--ink)}
+.upload.ready .chosen b{font-weight:620}
 
-<h2>What this does, and what it refuses to do</h2>
-<div class="card">
-  <p style="margin-top:0"><strong>No model decides whether a value is
-     abnormal.</strong> That comparison is arithmetic, done against the
-     reference range printed on your own report, because laboratories
-     calibrate their tests differently and a textbook range can quietly
-     disagree with yours.</p>
-  <p>It will not diagnose you, will not suggest medicines or doses, and will
-     not tell you what condition you have. It explains what each measurement
-     is and which way yours points, so that your appointment starts from a
-     better place.</p>
-  <p style="margin-bottom:0">Digital PDFs only for now. A scan or a photo of a
-     printout cannot be read yet, and you will be told so rather than shown an
-     empty result.</p>
-</div>
-
+.facts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));
+  list-style:none;padding:0;margin:34px 0 0}
+.facts li{padding:18px 19px;background:var(--surface);border:1px solid var(--line);
+  border-radius:16px;box-shadow:var(--sh-1);
+  animation:rise .65s var(--ease-out) backwards;animation-delay:calc(var(--i)*70ms + 280ms);
+  transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.facts li:hover{transform:translateY(-3px);box-shadow:var(--sh-2)}
+.facts h2{font-size:14.5px;font-weight:650;margin-bottom:6px;display:flex;align-items:center;gap:8px}
+.facts h2 svg{width:17px;height:17px;color:var(--accent);flex:none}
+.facts p{font-size:14px;color:var(--ink-2);line-height:1.6}
+</style>
 {% endblock %}
-{% block footnote %}
-<p>Pre-release: the critical-value limits have not yet been reviewed by a
-   clinician. Do not rely on this for medical decisions.</p>
+
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">Reads the range printed on your own report</p>
+  <h1>Your blood test, <em>in plain language</em>.</h1>
+  <p class="lede">Upload the PDF your lab sent you. Every value is placed against
+    its reference range, colour-coded, and explained one line at a time &mdash; with
+    no guesswork about what counts as normal for your lab.</p>
+</section>
+
+<form class="card upload" id="up" action="/analyse" method="post"
+      enctype="multipart/form-data">
+  <label class="drop" id="drop">
+    <span class="drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M3.5 15v2.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5V15"/></svg></span>
+    <span class="drop-t" id="drop-t">Drop your report here</span>
+    <span class="drop-s">or <b>browse</b> for a PDF &middot; up to 10&nbsp;MB</span>
+    <input id="report" name="report" type="file" accept="application/pdf,.pdf" required>
+  </label>
+  <div class="drop-foot">
+    <p class="chosen" id="chosen" aria-live="polite">No file chosen yet</p>
+    <button class="btn" id="go" type="submit">
+      <span id="go-label">Explain my report</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13m0 0-5-5m5 5-5 5"/></svg>
+    </button>
+  </div>
+</form>
+
+<ul class="facts">
+  <li style="--i:0">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h10M4 17h13"/></svg>Your lab&rsquo;s own range wins</h2>
+    <p>Labs calibrate differently, so the interval printed beside your result
+      decides the colour. Published guidelines only add the borderline tier.</p>
+  </li>
+  <li style="--i:1">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.3 3.3 7.6 8 9 4.7-1.4 8-4.7 8-9V6l-8-3Z"/><path d="M9 12l2.2 2.2L15.5 10"/></svg>No number is invented</h2>
+    <p>Nothing decides your tier but arithmetic, and every sentence is checked
+      against the figures actually on your page before it is shown.</p>
+  </li>
+  <li style="--i:2">
+    <h2><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 11V8a7 7 0 0 1 14 0v3"/><rect x="4" y="11" width="16" height="9" rx="2.5"/></svg>It is never stored</h2>
+    <p>Your PDF is read in memory and dropped when the request ends. There is
+      no database, no logging of results and no third-party request.</p>
+  </li>
+</ul>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById('up'),
+      input = document.getElementById('report'),
+      chosen = document.getElementById('chosen'),
+      go = document.getElementById('go'),
+      title = document.getElementById('drop-t'),
+      label = document.getElementById('go-label');
+
+  function kb(n) {
+    return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB'
+                       : (n / 1048576).toFixed(1) + ' MB';
+  }
+
+  function show() {
+    var f = input.files && input.files[0];
+    form.classList.toggle('ready', !!f);
+    chosen.textContent = '';
+    title.textContent = f ? 'Ready when you are' : 'Drop your report here';
+    if (!f) { chosen.textContent = 'No file chosen yet'; return; }
+    var b = document.createElement('b');
+    b.textContent = f.name;                 // textContent, so a crafted
+    chosen.appendChild(b);                  // filename cannot inject markup
+    chosen.appendChild(document.createTextNode(' \u00b7 ' + kb(f.size)));
+  }
+
+  input.addEventListener('change', show);
+
+  ['dragenter', 'dragover'].forEach(function (e) {
+    form.addEventListener(e, function (ev) {
+      ev.preventDefault(); form.classList.add('over');
+    });
+  });
+  ['dragleave', 'dragend', 'drop'].forEach(function (e) {
+    form.addEventListener(e, function () { form.classList.remove('over'); });
+  });
+  form.addEventListener('drop', function (ev) {
+    ev.preventDefault();
+    if (ev.dataTransfer && ev.dataTransfer.files.length) {
+      input.files = ev.dataTransfer.files;
+      show();
+    }
+  });
+
+  // Parsing a long report takes a moment and the form posts normally, so say
+  // something rather than leaving a dead button under the cursor.
+  form.addEventListener('submit', function () {
+    if (!input.files || !input.files.length) return;
+    go.disabled = true;
+    label.textContent = 'Reading your report\u2026';
+  });
+})();
+</script>
 {% endblock %}
