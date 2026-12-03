@@ -1,6 +1,4 @@
 import json
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -12,14 +10,6 @@ from labexplain.models import RangeSource, RawResult, Tier
 
 FIXTURES = Path(__file__).parent / "fixtures"
 NAMES = ("lab_a_cbc", "lab_b_lipid", "lab_c_rft_lft")
-
-
-@pytest.fixture(scope="session", autouse=True)
-def fixtures_exist():
-    """Regenerate the synthetic PDFs if they are missing."""
-    if not all((FIXTURES / f"{n}.pdf").exists() for n in NAMES):
-        subprocess.run([sys.executable, "tools/make_fixtures.py"],
-                       cwd=Path(__file__).parent.parent, check=True)
 
 
 def truth(name):
