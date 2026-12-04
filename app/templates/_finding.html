@@ -1,0 +1,51 @@
+{#
+  One result. Used by the results page and by the landing page's preview, so
+  the preview can never drift from what a real upload renders.
+
+  The gauge band is the reference range and the marker is the measurement. A
+  test asserts the marker cannot land on the wrong side of the band for the
+  tier shown beside it.
+#}
+{% macro tier_label(f) -%}
+  {%- if f.tier == Tier.IN_RANGE %}in range
+  {%- elif f.tier == Tier.BORDERLINE %}{{ f.band_label or 'borderline' }}
+  {%- elif f.tier == Tier.CRITICAL %}critical
+  {%- elif f.tier == Tier.UNKNOWN %}not judged
+  {%- else %}{{ f.direction }}{% endif -%}
+{%- endmacro %}
+
+{% macro gauge_bar(f, i=0) -%}
+  {%- set g = gauge(f) -%}
+  {%- if g %}
+  <div class="gauge{% if g.open_low %} open-l{% endif %}{% if g.open_high %} open-r{% endif %}" style="--i:{{ i }}" aria-hidden="true">
+    <div class="gauge-track"><div class="gauge-band" style="left:{{ g.band_start }}%;width:{{ g.band_width }}%"></div></div>
+    <div class="gauge-marker" style="left:{{ g.marker }}%"></div>
+  </div>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro finding_card(item, i=0, reveal=True, compact=False) %}
+{% set f = item.finding %}
+<article class="f {{ f.colour }}{% if reveal %} reveal{% else %} visible{% endif %}" style="--i:{{ i }}">
+  <div class="f-top">
+    <span class="f-name">{{ f.display }}</span>
+    <span class="tier">{{ tier_label(f) }}</span>
+    <span class="f-val">{{ '%g'|format(f.value) }}<span class="f-unit">{{ unit(f.unit) }}</span></span>
+  </div>
+  {{ gauge_bar(f, i) }}
+  {% if f.observation.ref %}
+  <p class="f-ref"><b>{{ f.observation.ref.describe(unit(f.unit)) }}</b>
+    {%- if f.observation.ref.source == RangeSource.REPORT %} is the range on your report
+    {%- else %} is our reference range, because your report printed none{% endif %}</p>
+  {% endif %}
+  {% if not compact %}
+  <div class="f-body"><p>{{ item.text }}</p></div>
+  {% if item.lifestyle %}
+  <div class="f-tips">
+    <h3>What tends to move it</h3>
+    <p>{{ item.lifestyle }}</p>
+  </div>
+  {% endif %}
+  {% endif %}
+</article>
+{% endmacro %}

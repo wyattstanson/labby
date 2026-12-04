@@ -77,7 +77,17 @@ def analyse(source: str | Path | BinaryIO, explainer: Explainer | None = None,
             f"report. Reading scans is not supported yet."
         )
 
-    rows = extract_raw_results(source)
+    return build_report(label, extract_raw_results(source), explainer)
+
+
+def build_report(label: str, rows: list[RawResult],
+                 explainer: Explainer | None = None) -> Report:
+    """Map, classify and explain rows that have already been read.
+
+    Split out of `analyse` so the built-in sample report goes through exactly
+    the same steps as an upload. A sample assembled any other way could show
+    something the real path never would.
+    """
     findings: list[Finding] = []
     skipped: list[tuple[RawResult, str]] = []
     seen: set[str] = set()

@@ -5,7 +5,11 @@ from fastapi.testclient import TestClient
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
-from app.main import MAX_BYTES, app
+from markupsafe import escape
+
+from app.main import MAX_BYTES, app, templates
+from labexplain.explain import DISCLAIMER, PRE_RELEASE
+from labexplain.parameters import SPECS
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -60,9 +64,11 @@ class TestAnalyseUpload:
         assert "Albumin" in r.text
 
     def test_disclaimer_and_pre_release_notice_are_on_the_page(self, client):
+        # The exact strings, not just the words: the footer also mentions
+        # diagnosis and clinicians, which would let a missing disclaimer pass.
         r = upload(client, pdf_bytes("lab_a_cbc"))
-        assert "not a diagnosis" in r.text
-        assert "clinician" in r.text
+        assert str(escape(DISCLAIMER)) in r.text
+        assert str(escape(PRE_RELEASE)) in r.text
 
 
 class TestRejections:
@@ -134,3 +140,81 @@ class TestNothingIsWrittenToDisk:
         before = set(Path(tmp_path).rglob("*"))
         upload(client, pdf_bytes("lab_a_cbc"))
         assert set(Path(tmp_path).rglob("*")) == before
+
+
+THIRD_PARTY = ("http://", "https://", "cdn.", "googleapis", "gstatic")
+DASHES = ("—", "–", "&mdash;", "&ndash;")
+
+
+def pages(client):
+    """Every page a visitor can reach, rendered."""
+    return {
+        "index": client.get("/").text,
+        "sample": client.get("/sample").text,
+        "report": upload(client, pdf_bytes("lab_b_lipid")).text,
+        "error": upload(client, b"GIF89a not a pdf").text,
+    }
+
+
+class TestEveryPage:
+    def test_no_page_makes_a_third_party_request(self, client):
+        for name, body in pages(client).items():
+            for marker in THIRD_PARTY:
+                assert marker not in body, f"{name}: {marker}"
+
+    def test_no_page_uses_an_em_or_en_dash(self, client):
+        # Visible copy uses commas, colons and full stops. Ranges render as
+        # "13 to 17", so a dash here would be a stray, not a range.
+        for name, body in pages(client).items():
+            for d in DASHES:
+                assert d not in body, f"{name} contains {d!r}"
+
+
+class TestSample:
+    def test_sample_page_renders_the_real_pipeline_output(self, client):
+        r = client.get("/sample")
+        assert r.status_code == 200
+        assert "Sample report" in r.text
+        assert "range on your report" in r.text
+
+    def test_sample_shows_what_it_could_not_explain(self, client):
+        r = client.get("/sample")
+        assert "Rows we did not explain" in r.text
+        assert "Vitamin B12" in r.text
+
+    def test_sample_has_no_urgent_banner(self, client):
+        assert 'role="alert"' not in client.get("/sample").text
+
+
+class TestLandingPage:
+    def test_marquee_and_panels_list_every_parameter_we_read(self, client):
+        body = client.get("/").text
+        for spec in SPECS:
+            assert str(escape(spec.display)) in body, spec.display
+
+    def test_hero_preview_is_real_classifier_output(self, client):
+        body = client.get("/").text
+        assert "LDL cholesterol" in body and "range on your report" in body
+
+    def test_upload_form_posts_to_the_analyser(self, client):
+        body = client.get("/").text
+        assert 'action="/analyse"' in body and 'name="report"' in body
+
+
+class TestOptionalAssets:
+    """A font or video that is not on disk must never be requested."""
+
+    def test_font_is_only_referenced_when_present(self, client, monkeypatch):
+        monkeypatch.setitem(templates.env.globals, "has_font", False)
+        assert "Outfit-Variable.woff2" not in client.get("/").text
+        monkeypatch.setitem(templates.env.globals, "has_font", True)
+        assert 'href="/static/fonts/Outfit-Variable.woff2"' in client.get("/").text
+
+    def test_video_is_only_referenced_when_present(self, client, monkeypatch):
+        monkeypatch.setitem(templates.env.globals, "has_video", False)
+        assert "hero.mp4" not in client.get("/").text
+        monkeypatch.setitem(templates.env.globals, "has_video", True)
+        assert 'src="/static/media/hero.mp4"' in client.get("/").text
+
+    def test_static_files_are_served_from_this_origin(self, client):
+        assert client.get("/static/README.md").status_code == 200

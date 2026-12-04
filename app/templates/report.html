@@ -1,114 +1,129 @@
 {% extends "base.html" %}
-{% block title %}Your report explained{% endblock %}
+{% from "_finding.html" import finding_card %}
+{% block title %}{% if is_sample %}Sample report{% else %}Your report explained{% endif %}{% endblock %}
 {% set ex = report.explanation %}
 {% set c = report.counts %}
 {% set total = report.findings|length %}
+
+{% block head %}
+<style>
+.rhero{position:relative;overflow:hidden;padding:136px 0 36px;background:var(--bg)}
+.sumpanel{padding:clamp(28px,3.4vw,46px)}
+.kicker{margin-bottom:12px;font-size:15px;font-weight:500;color:var(--lime)}
+.sumpanel h1{max-width:30ch;font-size:clamp(26px,3vw,40px);line-height:1.18}
+.sum-bar{display:flex;max-width:780px;height:10px;margin:26px 0 16px;border-radius:50px;overflow:hidden;background:rgba(255,255,255,.08)}
+.sum-bar span{flex:none}
+.js .visible .sum-bar span{animation:segIn 1.1s var(--out) backwards;animation-delay:calc(var(--i,0)*120ms + 320ms)}
+.s-green{background:var(--ok)} .s-amber{background:var(--warn)} .s-red{background:var(--bad)} .s-critical{background:var(--crit)} .s-grey{background:var(--nil)}
+.keys{display:flex;flex-wrap:wrap;gap:8px;list-style:none;margin:0;padding:0}
+.keys .tier{padding:6px 14px;font-size:14px}
+.k-green{--mk:var(--ok)} .k-amber{--mk:var(--warn)} .k-red{--mk:var(--bad)} .k-critical{--mk:var(--crit)} .k-grey{--mk:var(--nil)}
+.srow{margin-top:22px;font-size:14.5px;color:var(--text-3)}
+.srow em{font-style:normal;color:var(--text-2)}
+.alert{margin-bottom:24px;padding:24px 28px;border-radius:20px;background:rgba(255,69,69,.1);border:1px solid rgba(255,69,69,.5);
+  animation:riseIn .9s var(--out) backwards,redglow 2.4s ease-in-out .9s 3}
+.alert h2{margin-bottom:6px;font-size:22px;color:var(--crit)}
+.alert p{font-size:16px;color:var(--text-2)}
+.rsec{position:relative;padding:34px 0 26px}
+.ph{display:inline-flex;align-items:center;gap:14px;margin-bottom:22px;padding:10px 22px 10px 10px;border-radius:20px}
+.ph-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(154,214,60,.12);color:var(--lime)}
+.ph-ico svg{width:21px;height:21px}
+.ph h2{font-size:22px}
+.ph .n{font-size:15px;color:var(--text-3)}
+.fgrid{display:grid;grid-template-columns:1fr;gap:22px;align-items:start}
+@media (min-width:1060px){.fgrid{grid-template-columns:1fr 1fr}}
+.endnotes{display:grid;gap:22px;padding:30px 0 96px}
+.note-card{padding:28px 30px}
+.note-card h2{margin-bottom:10px;font-size:24px}
+.note-card p{font-size:16px;color:var(--text-2);line-height:1.68}
+.lead-in{max-width:62ch;margin-bottom:16px;font-size:15px;color:var(--text-3)}
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{padding:0 14px 10px 0;text-align:left;font-size:14px;font-weight:500;color:var(--lime)}
+.tbl td{padding:12px 14px 12px 0;border-top:1px solid var(--hair);color:var(--text-2);vertical-align:top}
+.tbl td:first-child{color:var(--text)}
+@keyframes segIn{from{width:0}}
+@keyframes redglow{50%{box-shadow:0 0 36px rgba(255,69,69,.45)}}
+</style>
+{% endblock %}
+
 {% block content %}
+<section class="rhero">
+  <div class="glow" style="right:-240px;top:-120px"></div>
+  <div class="wrap">
+    {% if ex.urgent %}
+    <div class="alert" role="alert">
+      <h2>This needs attention today</h2>
+      <p>{{ ex.urgent }}</p>
+    </div>
+    {% endif %}
 
-{% if ex.urgent %}
-<div class="alert" role="alert">
-  <h2>This needs attention today</h2>
-  <p>{{ ex.urgent }}</p>
-</div>
-{% endif %}
+    <div class="sumpanel glass leaf reveal up">
+      <p class="kicker">{% if is_sample %}Sample report, run through the real pipeline{% else %}Your report{% endif %}</p>
+      <h1>{{ ex.headline }}</h1>
 
-<section class="card sum">
-  <h1>{{ ex.headline }}</h1>
+      {% if total %}
+      {# The bar repeats the list below it in picture form, so it is hidden from
+         assistive tech rather than given a label of its own. #}
+      <div class="sum-bar" aria-hidden="true">
+        {%- for cls, n in [('critical', c.critical), ('red', c.out_of_range), ('amber', c.borderline),
+                           ('green', c.in_range), ('grey', c.unknown)] -%}
+          {%- if n %}<span class="s-{{ cls }}" style="--i:{{ loop.index0 }};width:{{ (n * 100 / total)|round(2) }}%"></span>{% endif -%}
+        {%- endfor -%}
+      </div>
+      <ul class="keys">
+        {% if c.critical %}<li class="tier k-critical">{{ c.critical }} critical</li>{% endif %}
+        {% if c.out_of_range %}<li class="tier k-red">{{ c.out_of_range }} out of range</li>{% endif %}
+        {% if c.borderline %}<li class="tier k-amber">{{ c.borderline }} borderline</li>{% endif %}
+        {% if c.in_range %}<li class="tier k-green">{{ c.in_range }} in range</li>{% endif %}
+        {% if c.unknown %}<li class="tier k-grey">{{ c.unknown }} not judged</li>{% endif %}
+      </ul>
+      {% endif %}
 
-  {% if total %}
-  {# The bar is decoration for the list below it, which says the same thing in
-     words, so it is hidden from assistive tech rather than given a label. #}
-  <div class="sum-bar" aria-hidden="true">
-    {%- for cls, n in [('critical', c.critical), ('red', c.out_of_range),
-                       ('amber', c.borderline), ('green', c.in_range),
-                       ('grey', c.unknown)] -%}
-      {%- if n %}<span class="s-{{ cls }}" style="--i:{{ loop.index0 }};width:{{ (n * 100 / total)|round(2) }}%"></span>{% endif -%}
-    {%- endfor -%}
+      <p class="srow">Read from <em>{{ report.source }}</em>. {{ report.rows_read }} rows found, {{ total }} explained.</p>
+      <div class="ctas no-print">
+        <a class="pill" href="/#upload">Upload a report</a>
+        <button class="pill pill-o" type="button" data-print>Print this page<small>to take to your doctor</small></button>
+      </div>
+    </div>
   </div>
-  <ul class="keys">
-    {% if c.critical %}<li class="pill critical">{{ c.critical }} critical</li>{% endif %}
-    {% if c.out_of_range %}<li class="pill red">{{ c.out_of_range }} out of range</li>{% endif %}
-    {% if c.borderline %}<li class="pill amber">{{ c.borderline }} borderline</li>{% endif %}
-    {% if c.in_range %}<li class="pill green">{{ c.in_range }} in range</li>{% endif %}
-    {% if c.unknown %}<li class="pill grey">{{ c.unknown }} not judged</li>{% endif %}
-  </ul>
-  {% endif %}
-
-  <p class="srow">Read from <em>{{ report.source }}</em> &middot;
-    {{ report.rows_read }} rows found &middot; {{ total }} explained</p>
 </section>
 
 {% for panel, items in report.grouped_items %}
-<h2 class="panel-h">{{ panel }}</h2>
-{% for item in items %}
-  {% set f = item.finding %}
-  {% set g = gauge(f) %}
-  <article class="f {{ f.colour }}" style="--i:{{ loop.index0 }}">
-    <div class="f-top">
-      <span class="f-name">{{ f.display }}</span>
-      <span class="pill">
-        {%- if f.tier == Tier.IN_RANGE %}in range
-        {%- elif f.tier == Tier.BORDERLINE %}{{ f.band_label or 'borderline' }}
-        {%- elif f.tier == Tier.CRITICAL %}critical
-        {%- elif f.tier == Tier.UNKNOWN %}not judged
-        {%- else %}{{ f.direction }}{% endif -%}
-      </span>
-      <span class="f-val">{{ '%g'|format(f.value) }}<span class="f-unit">{{ unit(f.unit) }}</span></span>
+<section class="rsec">
+  <div class="wrap">
+    <div class="ph glass reveal up">
+      <span class="ph-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg></span>
+      <h2>{{ panel }}</h2>
+      <span class="n">{{ items|length }} {{ 'value' if items|length == 1 else 'values' }}</span>
     </div>
-
-    {% if g %}
-    {# Where this value sits inside its reference range. The band is the range,
-       the marker is the measurement; a test asserts the marker can never fall
-       on the wrong side of the band for the tier shown beside it. #}
-    <div class="gauge{% if g.open_low %} open-l{% endif %}{% if g.open_high %} open-r{% endif %}"
-         style="--i:{{ loop.index0 }}" aria-hidden="true">
-      <div class="gauge-track">
-        <div class="gauge-band" style="left:{{ g.band_start }}%;width:{{ g.band_width }}%"></div>
-      </div>
-      <div class="gauge-marker" style="left:{{ g.marker }}%"></div>
+    <div class="fgrid">
+      {% for item in items %}{{ finding_card(item, loop.index0 % 2) }}{% endfor %}
     </div>
-    {% endif %}
-
-    {% if f.observation.ref %}
-    <p class="f-ref">Reference <b>{{ f.observation.ref.describe(unit(f.unit)) }}</b>
-      &mdash; {{ 'range on your report' if f.observation.ref.source == RangeSource.REPORT
-                 else 'our own reference range, because none was printed' }}</p>
-    {% endif %}
-
-    <div class="f-body"><p>{{ item.text }}</p></div>
-
-    {% if item.lifestyle %}
-    <div class="f-tips">
-      <h3>What tends to move it</h3>
-      <p>{{ item.lifestyle }}</p>
-    </div>
-    {% endif %}
-  </article>
-{% endfor %}
+  </div>
+</section>
 {% endfor %}
 
-{% if ex.unexplained %}
-<h2 class="panel-h">Rows we did not explain</h2>
-<div class="card note">
-  <p class="lead-in">These were on your report but fall outside what this tool
-    covers. Nothing is dropped silently, so each one is listed with the reason.</p>
-  <table class="tbl">
-    <thead><tr><th>Row</th><th>Why</th></tr></thead>
-    <tbody>
-      {% for label, why in ex.unexplained %}
-      <tr><td>{{ label }}</td><td>{{ why }}</td></tr>
-      {% endfor %}
-    </tbody>
-  </table>
-</div>
-{% endif %}
-
-<h2 class="panel-h">Before you act on any of this</h2>
-<div class="card note">{{ ex.disclaimer }}</div>
-{% if ex.notice %}<div class="card note">{{ ex.notice }}</div>{% endif %}
-
-<a class="back" href="/">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H6m0 0 5-5m-5 5 5 5"/></svg>
-  Explain another report
-</a>
+<section class="rsec">
+  <div class="wrap endnotes">
+    {% if ex.unexplained %}
+    <div class="note-card card reveal">
+      <h2>Rows we did not explain</h2>
+      <p class="lead-in">These were on your report but fall outside what this tool covers. Nothing is dropped silently, so each one is listed with the reason.</p>
+      <table class="tbl">
+        <thead><tr><th>Row</th><th>Why</th></tr></thead>
+        <tbody>
+          {% for label, why in ex.unexplained %}<tr><td>{{ label }}</td><td>{{ why }}</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    <div class="note-card card reveal">
+      <h2>What this page can and cannot tell you</h2>
+      <p>{{ ex.disclaimer }}</p>
+    </div>
+    {% if ex.notice %}
+    <div class="note-card card reveal"><p>{{ ex.notice }}</p></div>
+    {% endif %}
+  </div>
+</section>
 {% endblock %}

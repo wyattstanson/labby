@@ -10,7 +10,8 @@ sees the PDF, so it cannot invent a result.
 ## Status
 
 Week 2 of 4 complete: a working prototype. Upload a PDF at `/`, get the
-explained report back.
+explained report back, or open `/sample` to see a full report without
+uploading anything.
 
 | Piece | State |
 | --- | --- |
@@ -22,11 +23,12 @@ explained report back.
 | Explanation layer (offline, LLM-pluggable) | done |
 | Generated-number validator | done |
 | Web upload-to-results app | done |
-| Range-position bars, drag-and-drop, light and dark | done |
+| Range-position bars, drag-and-drop | done |
+| Dark interface with scroll reveals, sample report at `/sample` | done |
 | OCR for scanned reports | not started |
 | Trend view across reports | not started |
 
-173 tests pass.
+189 tests pass.
 
 ```
 D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
@@ -95,8 +97,22 @@ asserts the marker can never land on the wrong side of the band for the tier
 shown beside it.
 
 The whole interface is one inline stylesheet and one inline script. No build
-step, no framework, no external font. That is a privacy constraint before it
-is a performance one, and a test enforces it.
+step, no framework, nothing loaded from another site. That is a privacy
+constraint before it is a performance one, and a test enforces it.
+
+Motion uses `IntersectionObserver` rather than scroll listeners: sections wipe
+in as they enter the viewport, the nav docks once the page moves, and all of
+it switches off under `prefers-reduced-motion`. Glass panels fall back to
+solid fills under `prefers-reduced-transparency`, and the page prints cleanly.
+
+The display font and a hero video are optional files in `app/static/`. Pages
+reference them only when the file exists, so a fresh clone works without
+either. See `app/static/README.md`.
+
+`/sample` runs eleven hand-written rows through the same pipeline as an upload
+(`sample.py`), so the demo can never drift from what the classifier actually
+does. One row, Vitamin B12, is outside the dictionary on purpose, to show what
+"not explained" looks like.
 
 ## Privacy
 
@@ -142,12 +158,14 @@ labexplain/
   verify.py      rejects generated numbers nobody measured
   explain.py     composes prose from decided facts; the only place an LLM fits
   pipeline.py    analyse() : PDF in, explained report out
+  sample.py      the /sample report, built by the real pipeline
   display.py     where a value sits in its range, as percentages
 app/
   main.py        FastAPI upload endpoint; in-memory only
   templates/     server-rendered HTML, no build step, no external requests
+  static/        optional self-hosted font and hero video
 tools/
   make_fixtures.py  synthetic lab PDFs plus ground-truth JSON
   demo.py           run the pipeline over one report
-tests/            173 tests
+tests/            189 tests
 ```
