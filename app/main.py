@@ -49,7 +49,7 @@ PANEL_BLURBS = {
     "Kidney (KFT)": "Creatinine, urea and the electrolytes your kidneys keep in balance.",
 }
 
-app = FastAPI(title="Lab Report Explainer", docs_url=None, redoc_url=None)
+app = FastAPI(title="Labby", docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals.update(

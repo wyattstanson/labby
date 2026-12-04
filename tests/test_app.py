@@ -218,3 +218,14 @@ class TestOptionalAssets:
 
     def test_static_files_are_served_from_this_origin(self, client):
         assert client.get("/static/README.md").status_code == 200
+
+
+class TestBrand:
+    def test_every_page_carries_the_logo_and_favicon(self, client):
+        for name, body in pages(client).items():
+            assert 'aria-label="Labby"' in body, name
+            assert 'href="/static/brand/favicon.svg"' in body, name
+
+    def test_favicon_is_served_from_this_origin(self, client):
+        r = client.get("/static/brand/favicon.svg")
+        assert r.status_code == 200 and "svg" in r.headers["content-type"]

@@ -1,6 +1,7 @@
-# AI Lab Report Explainer
+# Labby
 
-Upload a blood test PDF, get back what each value means in plain language.
+An AI lab report explainer. Upload a blood test PDF, get back what each
+value means in plain language.
 
 The rule the whole design hangs on: **the model never decides whether a value
 is abnormal.** Extraction and classification are arithmetic. The explanation
@@ -24,11 +25,11 @@ uploading anything.
 | Generated-number validator | done |
 | Web upload-to-results app | done |
 | Range-position bars, drag-and-drop | done |
-| Dark interface with scroll reveals, sample report at `/sample` | done |
+| Labby brand, scroll reveals, sample report at `/sample` | done |
 | OCR for scanned reports | not started |
 | Trend view across reports | not started |
 
-189 tests pass.
+191 tests pass.
 
 ```
 D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
@@ -105,6 +106,11 @@ in as they enter the viewport, the nav docks once the page moves, and all of
 it switches off under `prefers-reduced-motion`. Glass panels fall back to
 solid fills under `prefers-reduced-transparency`, and the page prints cleanly.
 
+The logo is drawn in markup from the brand artwork (`_brand.html`) rather
+than embedded as a picture, so it stays sharp at any size. Its navy and blue are
+the whole palette: no gradients, no glows. Status colours are the only other
+hues, and each passes WCAG AA as text on white.
+
 The display font and a hero video are optional files in `app/static/`. Pages
 reference them only when the file exists, so a fresh clone works without
 either. See `app/static/README.md`.
@@ -163,9 +169,9 @@ labexplain/
 app/
   main.py        FastAPI upload endpoint; in-memory only
   templates/     server-rendered HTML, no build step, no external requests
-  static/        optional self-hosted font and hero video
+  static/        self-hosted font, favicon, optional hero video
 tools/
   make_fixtures.py  synthetic lab PDFs plus ground-truth JSON
   demo.py           run the pipeline over one report
-tests/            189 tests
+tests/            191 tests
 ```

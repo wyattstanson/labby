@@ -1,0 +1,10 @@
+{#
+  The Labby logo, drawn rather than embedded as a picture so it stays sharp at
+  any size and takes its colours from the page. Geometry is measured off the
+  supplied artwork: the blue bracket sits below and left of the L, its foot
+  ending where the L's foot ends. The word is set in Outfit at the weight and
+  size that match the artwork's cap height and overall width.
+#}
+{% macro logo(cls='') -%}
+<svg class="logo {{ cls }}" viewBox="540 214 920 292" role="img" aria-label="Labby"><path class="logo-mark" d="M571.5 293V449.5a30 30 0 0 0 30 30H763"/><text class="logo-word" x="608" y="428">Labby</text></svg>
+{%- endmacro %}
