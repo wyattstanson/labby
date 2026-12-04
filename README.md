@@ -107,9 +107,10 @@ it switches off under `prefers-reduced-motion`. Glass panels fall back to
 solid fills under `prefers-reduced-transparency`, and the page prints cleanly.
 
 The logo is drawn in markup from the brand artwork (`_brand.html`) rather
-than embedded as a picture, so it stays sharp at any size. Its navy and blue are
-the whole palette: no gradients, no glows. Status colours are the only other
-hues, and each passes WCAG AA as text on white.
+than embedded as a picture, so it stays sharp at any size. On the near-black page
+its wordmark is white and its bracket yellow, and that one flat yellow is the
+whole accent: no gradients on it, no glows anywhere. Status colours are the
+only other hues, and "borderline" is orange so it never reads as the brand.
 
 The display font and a hero video are optional files in `app/static/`. Pages
 reference them only when the file exists, so a fresh clone works without
