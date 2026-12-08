@@ -20,6 +20,7 @@ from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.formparsers import MultiPartParser
 
 from labexplain.display import gauge
 from labexplain.models import COLOUR, RangeSource, Tier
@@ -31,6 +32,10 @@ from labexplain.units import display as display_unit
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / "static"
 MAX_BYTES = 10 * 1024 * 1024
+# Starlette spools any upload part over 1 MB to a temporary file on disk.
+# Raise the spool limit past our own cap so a report is only ever held in
+# memory; anything larger is refused by _reject before it is parsed.
+MultiPartParser.spool_max_size = MAX_BYTES + 1024 * 1024
 PDF_MAGIC = b"%PDF-"
 
 #: Optional assets. The page only references them if they are present, so a
@@ -87,7 +92,7 @@ def sample(request: Request):
 
 @app.post("/analyse", response_class=HTMLResponse)
 async def analyse_upload(request: Request, report: UploadFile = File(...)):
-    data = await report.read()
+    data = await report.read(MAX_BYTES + 1)  # never hold more than the cap in memory
 
     problem = _reject(data, report.filename)
     if problem:

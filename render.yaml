@@ -1,0 +1,12 @@
+# Render Blueprint: one free web service. Python version comes from .python-version.
+services:
+  - type: web
+    name: labby
+    runtime: python
+    plan: free
+    region: singapore
+    branch: master
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    autoDeployTrigger: commit

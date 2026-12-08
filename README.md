@@ -29,12 +29,18 @@ uploading anything.
 | OCR for scanned reports | not started |
 | Trend view across reports | not started |
 
-191 tests pass.
+192 tests pass.
 
 ```
 D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
 D:/venvs/labrep/Scripts/python.exe tools/demo.py tests/fixtures/lab_b_lipid.pdf
 ```
+
+## Deploy
+
+`render.yaml` is a Render Blueprint for one free web service in Singapore;
+`.python-version` pins Python 3.13. Pushing to `master` redeploys. The free
+plan sleeps when idle, so the first visit after a while takes a moment.
 
 ## Setup
 
@@ -124,7 +130,8 @@ does. One row, Vitamin B12, is outside the dictionary on purpose, to show what
 ## Privacy
 
 The uploaded PDF is read from memory and discarded when the request ends.
-Nothing is written to disk, there is no database, and the pages load no
+Nothing is written to disk (Starlette's temp-file spooling is raised above
+the upload cap so even large reports stay in memory), there is no database, and the pages load no
 external stylesheets, fonts or scripts, so no third party learns that someone
 uploaded a blood test. The chosen filename is written to the page with
 `textContent`, so a crafted name cannot inject markup.
@@ -174,5 +181,5 @@ app/
 tools/
   make_fixtures.py  synthetic lab PDFs plus ground-truth JSON
   demo.py           run the pipeline over one report
-tests/            191 tests
+tests/            192 tests
 ```

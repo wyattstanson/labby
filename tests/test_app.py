@@ -141,6 +141,12 @@ class TestNothingIsWrittenToDisk:
         upload(client, pdf_bytes("lab_a_cbc"))
         assert set(Path(tmp_path).rglob("*")) == before
 
+    def test_uploads_up_to_the_cap_are_never_spooled_to_disk(self):
+        # Starlette writes parts over spool_max_size to a temp file.
+        from starlette.formparsers import MultiPartParser
+        from app.main import MAX_BYTES
+        assert MultiPartParser.spool_max_size > MAX_BYTES
+
 
 THIRD_PARTY = ("http://", "https://", "cdn.", "googleapis", "gstatic")
 DASHES = ("—", "–", "&mdash;", "&ndash;")
