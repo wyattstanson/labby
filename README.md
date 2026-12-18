@@ -1,185 +1,149 @@
 # Labby
 
-An AI lab report explainer. Upload a blood test PDF, get back what each
-value means in plain language.
+Upload the PDF your lab sent you. Labby checks every value against the range
+printed on that report, explains it in plain English or Hindi, and tells you
+what really changed since last time.
 
-The rule the whole design hangs on: **the model never decides whether a value
-is abnormal.** Extraction and classification are arithmetic. The explanation
-layer receives already-decided facts and writes prose about them. It never
-sees the PDF, so it cannot invent a result.
+**Live:** https://labby-yi9b.onrender.com (free hosting that sleeps when idle,
+so the first visit can take a minute). No PDF to hand? Open
+[`/sample`](https://labby-yi9b.onrender.com/sample).
 
-## Status
+![A sample report](docs/report.jpg)
 
-Week 2 of 4 complete: a working prototype. Upload a PDF at `/`, get the
-explained report back, or open `/sample` to see a full report without
-uploading anything.
+**The rule everything hangs on: no model decides whether a value is abnormal.**
+Reading and judging are arithmetic. The explanation layer receives facts that
+are already decided, never sees the PDF, and has every number it writes checked
+before anyone sees it.
 
-| Piece | State |
+## Why it looks like this
+
+Before the current version, 427 public reviews of 23 lab-explainer apps, Indian
+lab apps and patient portals were collected and sorted by subject, alongside
+studies of how lab results get explained and misunderstood. The counts, method
+and limits of that are on the [`/evidence`](https://labby-yi9b.onrender.com/evidence)
+page. What it changed:
+
+| People complained about | What Labby does |
 | --- | --- |
-| Parameter dictionary (44 parameters, 6 panels) | done |
-| Unit recognition and conversion | done |
-| Classifier (tiers, critical values, guideline bands) | done |
-| PDF extraction, text-layer reports | done |
-| Synthetic fixtures with ground truth | done |
-| Explanation layer (offline, LLM-pluggable) | done |
-| Generated-number validator | done |
-| Web upload-to-results app | done |
-| Range-position bars, drag-and-drop | done |
-| Labby brand, scroll reveals, sample report at `/sample` | done |
-| OCR for scanned reports | not started |
-| Trend view across reports | not started |
+| Numbers with no explanation | 74 tests described in plain words, in two languages |
+| Paywalls, logins, phone numbers, sales calls | No price, no account, nothing to fill in |
+| "Something went wrong" | Locked, scanned, damaged and oversized files each get their own message and a way forward |
+| No way to compare with last time | Up to six PDFs at once, or reports saved in your own browser |
+| Wrong values on screen | Every card shows the printed line it came from, related values are cross-checked, and any can be corrected |
+| Panic over tiny deviations | Says how far outside a value is, and when a repeat could land on the other side |
 
-192 tests pass.
+## What it does
 
-```
-D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
-D:/venvs/labrep/Scripts/python.exe tools/demo.py tests/fixtures/lab_b_lipid.pdf
-```
+- **Reads** text PDFs from many layouts, including Indian units such as
+  `/cumm` and `lakhs/cumm`, SI units, separate ranges for men and women, and
+  password-protected files.
+- **Judges** against the lab's own range first, then published guideline bands.
+  Values past a critical limit get a fixed "seek care today" notice, with no
+  lifestyle tips beside it.
+- **Compares over time** using reference change values: how far a test has to
+  move before the change is more than ordinary day-to-day variation.
+  Haemoglobin needs about 8 percent, triglycerides nearer 50.
+- **Connects** results that belong together, such as low haemoglobin with small
+  cells and low ferritin, and turns them into questions for a doctor.
+- **Cross-checks** arithmetic that must hold (MCV from haematocrit and red
+  cells, cholesterol from its parts) to catch a misread digit.
+- **Works out** eGFR (CKD-EPI 2021), non-HDL cholesterol and average glucose,
+  with the formula shown.
+- **Exports** CSV, a FHIR R4 bundle with LOINC and UCUM codes, plain text, and a
+  printed sheet made for a doctor. There is a JSON endpoint at
+  `POST /api/analyse`.
 
-## Deploy
+![Results over time](docs/trends.jpg)
 
-`render.yaml` is a Render Blueprint for one free web service in Singapore;
-`.python-version` pins Python 3.13. Pushing to `master` redeploys. The free
-plan sleeps when idle, so the first visit after a while takes a moment.
+## How well it reads
 
-## Setup
+`tools/benchmark.py` draws 132 synthetic reports in 11 layouts, 2,016 results,
+each with a known answer. The first version of the reader took the same test.
 
-The venv lives at a short path on purpose: long Windows paths break DLL loading
-inside venvs on this machine.
+| | First version | Now |
+| --- | ---: | ---: |
+| Read and judged correctly | 809 | 2,016 |
+| Shown as not read, with a reason | 293 | 0 |
+| Missed without a word | 909 | 0 |
+| Judged wrongly | 5 | 0 |
+| False emergency warnings | 5 | 0 |
 
-```
-python -m venv D:/venvs/labrep
-D:/venvs/labrep/Scripts/python.exe -m pip install -r requirements.txt
-```
-
-```
-D:/venvs/labrep/Scripts/python.exe -m pytest
-D:/venvs/labrep/Scripts/python.exe tools/make_fixtures.py
-D:/venvs/labrep/Scripts/python.exe tools/demo.py tests/fixtures/lab_b_lipid.pdf
-```
+Read that with care. The layouts were drawn by the person who wrote the reader,
+and the reader was corrected until it passed, so this is a regression test and
+not an accuracy claim. How it does on real labs' PDFs has not been measured yet.
 
 ## How a value gets its colour
 
-1. **Critical limits** are checked first and are never overridden. A potassium
-   of 6.0 mmol/L short-circuits the explanation layer entirely and renders a
-   fixed "seek care today" banner. No lifestyle tips on an emergency.
-2. **Published guideline bands** apply to the five parameters that have one:
-   total cholesterol, LDL and triglycerides (NCEP ATP III), HbA1c and fasting
-   glucose (ADA). These are the only source of the amber tier, because a
-   printed range is one interval and cannot express "borderline".
-3. **The range printed on the patient's own report** judges everything else.
-   Labs calibrate assays differently, so their range beats a textbook one.
+1. **Critical limits** come first and are never overridden. The explanation
+   layer is bypassed.
+2. **Guideline bands** apply where one exists (NCEP ATP III for lipids, ADA for
+   HbA1c and fasting glucose). They are the only source of "borderline", because
+   a printed range is a single interval and cannot express it.
+3. **The range printed on the report** judges everything else. Our own table is
+   used only when none was printed, and the page says so.
 
-Where the guideline and the printed range disagree, the **more cautious** view
-sets the tier, and the guideline's wording is kept as context. Neither source
-can talk the other down into looking healthier.
+Where a guideline and the printed range disagree, the more cautious one sets the
+colour. Anything that cannot be judged is listed with the reason, never dropped.
+Reports for under-18s are shown without verdicts, since adult ranges do not
+apply.
 
-Anything we cannot judge is marked, not dropped: an unknown parameter, an
-unrecognised unit or a missing range all surface to the user as "not
-explained" with the reason.
+## Privacy and security
 
-## The explanation layer
+- The PDF is read in memory and discarded when the request ends. There is no
+  server-side database.
+- Saved reports live in the visitor's own browser (IndexedDB) as the printed
+  rows only. The page posts them back to be judged afresh, so old reports pick
+  up corrections, and a verdict can never be sent in.
+- `default-src 'none'` with a new script nonce on every response. The page
+  cannot contact another site, and text out of a PDF cannot run as code.
+- Request size is capped before the body is read, CSV cells are guarded against
+  formula injection, and passwords are used once and never echoed.
 
-`TemplateExplainer` composes sentences from `copy.py` and costs nothing to
-run. An LLM-backed explainer can replace it behind the same `Explainer`
-protocol; it would receive the same decided facts and face the same check.
+## Known limits
 
-Every generated sentence passes `verify.check` first, which rejects any number
-that is not the measured value, a bound of the reference range, a critical
-limit or a guideline band edge. The copy table is deliberately free of digits
-so that this check means something. Two things it must *not* count as
-measurements, both of which it wrongly did at first: digits inside names
-(`HbA1c`, `Total T3`) and digits inside units (`×10⁶/µL`).
+- **No clinician has reviewed the critical limits or the Hindi text.** Both
+  pages say so until someone has. `CLINICAL_REVIEW_PENDING` gates the notice.
+- **Not yet tested on real lab PDFs**, only on synthetic ones.
+- **No scans or photos.** They are refused with a reason and a form for typing
+  the values in.
+- It describes results. It does not diagnose, and never suggests a drug or dose.
 
-Critical findings get a fixed, non-generated banner and no lifestyle advice.
+## Run it
 
-## The results page
+```
+python -m venv .venv
+.venv/Scripts/python -m pip install -r requirements.txt     # .venv/bin on Linux and macOS
+.venv/Scripts/python -m uvicorn app.main:app --reload
+.venv/Scripts/python -m pytest
+.venv/Scripts/python tools/benchmark.py
+```
 
-A reference range printed as two numbers makes the reader do arithmetic. Each
-value is drawn instead as a marker on a track, with the reference range as a
-green band, so "just outside" and "a long way outside" look different at a
-glance. The geometry lives in `display.py`, deliberately apart from
-`classify.py`: a drawing bug must never be able to change a tier. A test
-asserts the marker can never land on the wrong side of the band for the tier
-shown beside it.
+On Windows keep the virtual environment at a short path: long paths break DLL
+loading inside it.
 
-The whole interface is one inline stylesheet and one inline script. No build
-step, no framework, nothing loaded from another site. That is a privacy
-constraint before it is a performance one, and a test enforces it.
-
-Motion uses `IntersectionObserver` rather than scroll listeners: sections wipe
-in as they enter the viewport, the nav docks once the page moves, and all of
-it switches off under `prefers-reduced-motion`. Glass panels fall back to
-solid fills under `prefers-reduced-transparency`, and the page prints cleanly.
-
-The logo is drawn in markup from the brand artwork (`_brand.html`) rather
-than embedded as a picture, so it stays sharp at any size. On the near-black page
-its wordmark is white and its bracket yellow, and that one flat yellow is the
-whole accent: no gradients on it, no glows anywhere. Status colours are the
-only other hues, and "borderline" is orange so it never reads as the brand.
-
-The display font and a hero video are optional files in `app/static/`. Pages
-reference them only when the file exists, so a fresh clone works without
-either. See `app/static/README.md`.
-
-`/sample` runs eleven hand-written rows through the same pipeline as an upload
-(`sample.py`), so the demo can never drift from what the classifier actually
-does. One row, Vitamin B12, is outside the dictionary on purpose, to show what
-"not explained" looks like.
-
-## Privacy
-
-The uploaded PDF is read from memory and discarded when the request ends.
-Nothing is written to disk (Starlette's temp-file spooling is raised above
-the upload cap so even large reports stay in memory), there is no database, and the pages load no
-external stylesheets, fonts or scripts, so no third party learns that someone
-uploaded a blood test. The chosen filename is written to the page with
-`textContent`, so a crafted name cannot inject markup.
-
-## What is deliberately not done
-
-No diagnosis, no drug or dosage suggestions, no "you probably have X", no
-imaging or biopsy narratives. Numeric panels only, adult reports only.
-
-## Known gaps
-
-- **Critical limits are not clinician-reviewed.** They decide whether someone
-  is told to seek care today. `CLINICAL_REVIEW_PENDING` in `parameters.py`
-  gates this and the app must carry a visible notice until it is signed off.
-- **Fixtures are synthetic.** They prove the parser handles column order,
-  dotted leaders, open-ended ranges, flag columns and page breaks. They prove
-  nothing about any real lab. The Week 1 validation step, 8 to 10 real reports
-  across different labs, still decides whether the next build step is OCR.
-- **Scanned reports return nothing.** `has_text_layer` detects this so the user
-  is told, rather than shown an empty report.
-- **The amber tier may be nearly dead in practice.** Indian labs often print
-  targets stricter than the population guideline, so a value NCEP calls
-  "borderline high" is already outside the lab's own range and comes out red.
-  Across all three fixtures, not one finding landed on amber. If that holds on
-  real reports, the three-colour scheme is effectively two colours, and the
-  rule in "How a value gets its colour" is the thing to revisit.
+`render.yaml` is a Render Blueprint. Pushing to `master` runs the tests on
+GitHub and redeploys the site.
 
 ## Layout
 
 ```
-labexplain/
-  models.py      RawResult -> Observation -> Finding, and the tier enum
-  units.py       unit spellings -> canonical tokens; unknown means refuse
-  parameters.py  the dictionary: aliases, units, thresholds, guideline bands
-  classify.py    the arithmetic; no model anywhere in this file
-  extract.py     pdfplumber line parsing, right to left
-  copy.py        plain-language content; no digits, no diagnoses
-  verify.py      rejects generated numbers nobody measured
-  explain.py     composes prose from decided facts; the only place an LLM fits
-  pipeline.py    analyse() : PDF in, explained report out
-  sample.py      the /sample report, built by the real pipeline
-  display.py     where a value sits in its range, as percentages
-app/
-  main.py        FastAPI upload endpoint; in-memory only
-  templates/     server-rendered HTML, no build step, no external requests
-  static/        self-hosted font, favicon, optional hero video
-tools/
-  make_fixtures.py  synthetic lab PDFs plus ground-truth JSON
-  demo.py           run the pipeline over one report
-tests/            192 tests
+labexplain/        the engine: no web code, no network
+  extract.py       pdfplumber lines -> rows, read from the right
+  units.py         unit spellings -> canonical; unknown means refuse
+  parameters.py    74 tests: aliases, units, LOINC, critical limits, bands
+  classify.py      the arithmetic that sets every colour
+  reference.py     day-to-day variation and change limits
+  trends.py        what changed between reports, chart.py draws it
+  checks.py        values that must agree with each other
+  patterns.py      results that belong together
+  derived.py       eGFR, non-HDL, average glucose
+  nuance.py        how far outside, and whether a repeat could differ
+  copy.py hindi.py the words; no digits, no diagnoses
+  verify.py        rejects a number nobody measured
+  explain.py       facts -> sentences; the only place a model could fit
+  export.py        CSV, FHIR, text, JSON
+  evidence.py      the research behind it
+app/               FastAPI, server-rendered pages, no build step
+tools/             benchmark.py, make_fixtures.py, demo.py
+tests/
 ```
