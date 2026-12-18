@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{{ spec.display }}: what it measures{% endblock %}
+
+{% block head %}
+<style>
+.phead .hin{display:block;margin-top:12px;font-size:20px;color:var(--text-3)}
+.two{display:grid;gap:22px;align-items:start}
+@media (min-width:900px){.two{grid-template-columns:1fr 1fr}}
+.side{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.side h2{margin:0;font-size:22px}
+.facts{display:grid;gap:0;margin:0}
+.facts div{display:grid;grid-template-columns:minmax(120px,.7fr) 2fr;gap:6px 24px;padding:15px 0;border-top:1px solid var(--hair)}
+.facts div:first-child{border-top:0;padding-top:0}
+.facts dt{color:var(--text-3);font-size:15px}
+.facts dd{margin:0;font-size:16px;color:var(--text-2);overflow-wrap:anywhere}
+.others{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+@media (max-width:560px){.facts div{grid-template-columns:1fr}}
+</style>
+{% endblock %}
+
+{% macro sentence(t) %}{{ t|first|upper }}{{ t[1:] }}{% if t[-1] not in '.?!' %}.{% endif %}{% endmacro %}
+{% set u = unit(spec.unit) %}
+
+{% block content %}
+<section class="rhero">
+  <div class="wrap">
+    <div class="phead">
+      <h1>{{ spec.display }}</h1>
+      {% if hin.name != spec.display %}<span class="hin" lang="hi">{{ hin.name }}</span>{% endif %}
+      <p>It measures {{ copy.measures }}.</p>
+    </div>
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap">
+    <div class="two">
+      {% for side, text, ask in [('When it is high', copy.high, copy.ask_high), ('When it is low', copy.low, copy.ask_low)] %}
+      {% if text %}
+      <div class="note-card card reveal" style="--i:{{ loop.index0 }}">
+        <h2>{{ side }}</h2>
+        <p>{{ sentence(text) }}</p>
+        {% if ask %}<p><b>Worth asking:</b> {{ ask }}</p>{% endif %}
+      </div>
+      {% endif %}
+      {% endfor %}
+      {% if copy.skew %}<div class="note-card card reveal"><h2>What can throw it off</h2><p>{{ copy.skew }}</p></div>{% endif %}
+      {% if copy.lifestyle %}<div class="note-card card reveal"><h2>What tends to move it</h2><p>{{ copy.lifestyle }}</p></div>{% endif %}
+    </div>
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap">
+    <div class="note-card card reveal">
+      <h2 style="margin-bottom:20px">The details</h2>
+      <dl class="facts">
+        {% if spec.aliases %}<div><dt>Also printed as</dt><dd>{{ spec.aliases|join(', ') }}</dd></div>{% endif %}
+        <div><dt>Unit</dt><dd>{{ u or 'None, it is a ratio' }}{% set alts = spec.alt_units.keys()|map('string')|list %}{% if alts %}. Also understood: {% for a in alts %}{{ unit(a) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</dd></div>
+        <div><dt>Moves on its own</dt><dd>{% if limits %}About {{ '%.0f'|format(limits.up) }}% up or {{ '%.0f'|format(-limits.down) }}% down between two tests, with nothing changed. A single person's results vary by about {{ num(cvi) }}% from day to day.{% else %}No published figure that we could find, so we do not judge changes in it.{% endif %}</dd></div>
+        {% if spec.bands %}<div><dt>{{ spec.band_source }}</dt><dd>{% set ns = namespace(prev=none) %}{% for b in spec.bands %}{{ b.label|capitalize }}: {% if ns.prev is none %}below {{ num(b.upper) }}{% elif b.upper is none %}{{ num(ns.prev) }} and above{% else %}{{ num(ns.prev) }} to below {{ num(b.upper) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% set ns.prev = b.upper %}{% endfor %}</dd></div>{% endif %}
+        {% if spec.critical_low is not none or spec.critical_high is not none %}<div><dt>Treated as urgent</dt><dd>{% if spec.critical_low is not none %}{{ num(spec.critical_low) }} {{ u }} or lower{% endif %}{% if spec.critical_low is not none and spec.critical_high is not none %}, {% endif %}{% if spec.critical_high is not none %}{{ num(spec.critical_high) }} {{ u }} or higher{% endif %}, for adults. These limits are not yet reviewed by a clinician.</dd></div>{% endif %}
+        {% if spec.loinc %}<div><dt>LOINC code</dt><dd>{{ spec.loinc }}</dd></div>{% endif %}
+      </dl>
+    </div>
+    <div class="note-card card reveal" lang="hi" style="margin-top:22px">
+      <h2>हिंदी में</h2>
+      <p>{{ hin.what }}</p>
+      {% if hin.high %}<p><b>ज़्यादा हो तो:</b> {{ hin.high }}</p>{% endif %}
+      {% if hin.low %}<p><b>कम हो तो:</b> {{ hin.low }}</p>{% endif %}
+      <p style="font-size:14.5px;color:var(--text-3)">{{ hi.REVIEW_NOTE }}</p>
+    </div>
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap" style="padding-bottom:80px">
+    <h2>Others in {{ spec.panel }}</h2>
+    <ul class="others">{% for s in siblings %}<li><a class="btn" href="/tests/{{ s.code }}">{{ s.display }}</a></li>{% endfor %}<li><a class="btn" href="/tests">All tests</a></li></ul>
+    <p class="lead-in" style="margin-top:28px">This page describes a test, not your result. The range printed on your own report is the one that counts, and your doctor is the one who can say what it means for you.</p>
+  </div>
+</section>
+{% endblock %}

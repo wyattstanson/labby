@@ -1,0 +1,49 @@
+{#
+  The database, in the visitor's own browser (IndexedDB). Each entry is a name
+  the visitor chose, the rows that were read, and when it was saved. No
+  verdicts are kept: they are worked out again each time, so a saved report
+  picks up any correction made to the rules since.
+#}
+<script nonce="{{ request.state.nonce }}">
+var Labby = (function () {
+  function open() {
+    return new Promise(function (ok, no) {
+      if (!window.indexedDB) return no(new Error('no database'));
+      var r = indexedDB.open('labby', 1);
+      r.onupgradeneeded = function () {
+        var s = r.result.createObjectStore('reports', { keyPath: 'id', autoIncrement: true });
+        s.createIndex('person', 'person');
+      };
+      r.onsuccess = function () { ok(r.result); };
+      r.onerror = r.onblocked = function () { no(r.error); };
+    });
+  }
+  function run(mode, work) {
+    return open().then(function (db) {
+      return new Promise(function (ok, no) {
+        var t = db.transaction('reports', mode), out = work(t.objectStore('reports'));
+        t.oncomplete = function () { db.close(); ok(out && out.result); };
+        t.onerror = t.onabort = function () { db.close(); no(t.error); };
+      });
+    });
+  }
+  function all() { return run('readonly', function (s) { return s.getAll(); }); }
+  function print(record) { return JSON.stringify([record.date, record.rows]); }
+  return {
+    all: all,
+    add: function (person, record, sum) {
+      person = (person || '').trim().slice(0, 40) || 'Me';
+      return all().then(function (rows) {
+        var same = rows.some(function (r) { return r.person === person && print(r.record) === print(record); });
+        if (same) return 'same';
+        return run('readwrite', function (s) {
+          return s.add({ person: person, record: record, saved: new Date().toISOString(),
+                         flagged: sum.flagged, total: sum.total });
+        });
+      });
+    },
+    remove: function (id) { return run('readwrite', function (s) { return s.delete(id); }); },
+    clear: function () { return run('readwrite', function (s) { return s.clear(); }); }
+  };
+})();
+</script>

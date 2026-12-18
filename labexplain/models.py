@@ -92,6 +92,8 @@ class RawResult:
     range_text: str   # range as printed, e.g. "13.0 - 17.0"
     page: int = 1
     bbox: tuple[float, float, float, float] | None = None
+    #: Why a printed range was not used, e.g. it was labelled "Deficient".
+    range_note: str = ""
 
 
 @dataclass(frozen=True)
@@ -147,7 +149,15 @@ class Finding:
 
 
 def _num(x: float) -> str:
-    """Render a bound without trailing noise: 13.0 -> '13', 0.45 -> '0.45'."""
+    """Render a number without trailing noise: 13.0 -> '13', 0.45 -> '0.45'.
+
+    Never in exponent form. "1.5e+06" means nothing to a patient, and its "06"
+    looks to `verify.check` like a number nobody measured.
+    """
     if x == int(x):
         return str(int(x))
+    if abs(x) >= 100_000:
+        return f"{x:.0f}"
+    if abs(x) < 0.001:
+        return f"{x:.6f}".rstrip("0").rstrip(".") or "0"
     return f"{x:g}"

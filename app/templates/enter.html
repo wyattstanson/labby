@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}{% if editing %}Correct a value{% else %}Type your values in{% endif %}{% endblock %}
+
+{% block head %}
+<style>
+.sheet{padding:clamp(20px,3vw,34px)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:14px;margin-bottom:30px}
+.heads,.line{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr);gap:10px}
+.heads{padding:0 2px 8px;font-size:14px;color:var(--text-3)}
+.line{margin-bottom:10px}
+.line .field>span{display:none}
+@media (max-width:760px){
+  .who{grid-template-columns:1fr 1fr}.who .field:last-child{grid-column:1/3}
+  .heads{display:none}.line{grid-template-columns:1fr 1fr;padding:16px 0;margin:0;border-top:1px solid var(--hair)}
+  .line .field:first-child{grid-column:1/3}.line .field>span{display:inline}.line .field:last-child{grid-column:1/3}
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="rhero">
+  <div class="wrap">
+    <div class="phead">
+      <h1>{% if editing %}Correct a value{% else %}Type your values in{% endif %}</h1>
+      <p>{% if editing %}Change anything that does not match the paper, then have it read again. The result you type replaces ours.{% else %}For a scan, a photo or a report on paper. Copy the unit and the range exactly as printed, because the range on your own report decides what is flagged.{% endif %}</p>
+    </div>
+  </div>
+</section>
+<section class="rsec">
+  <div class="wrap" style="padding-bottom:90px">
+    <form class="sheet card" method="post" action="/values" id="sheet">
+      <input type="hidden" name="source" value="{{ record.source if editing else '' }}">
+      <div class="who">
+        <label class="field">Age in years<input class="in" name="age" inputmode="numeric" maxlength="3" value="{{ num(record.age|float) if record.age is not none else '' }}"></label>
+        <label class="field">Sex<select class="in" name="sex">
+          <option value="">Not given</option>
+          {% for v in ('female', 'male') %}<option value="{{ v }}"{% if record.sex == v %} selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}
+        </select></label>
+        <label class="field">Date of the test<input class="in" type="date" name="when" value="{{ record.date.isoformat() if record.date else '' }}"></label>
+      </div>
+      <div class="heads" aria-hidden="true"><span>Test</span><span>Result</span><span>Unit</span><span>Range on the report</span></div>
+      <div id="lines">
+        {% macro line(label='', value='', unit='', limits='') %}
+        <div class="line">
+          <label class="field"><span>Test</span><input class="in" name="label" list="names" maxlength="160" aria-label="Test" value="{{ label }}" autocomplete="off"></label>
+          <label class="field"><span>Result</span><input class="in" name="value" maxlength="40" aria-label="Result" value="{{ value }}" autocomplete="off"></label>
+          <label class="field"><span>Unit</span><input class="in" name="unit" maxlength="60" aria-label="Unit" value="{{ unit }}" autocomplete="off"></label>
+          <label class="field"><span>Range on the report</span><input class="in" name="limits" maxlength="120" aria-label="Range on the report" placeholder="13.0 - 17.0" value="{{ limits }}" autocomplete="off"></label>
+        </div>
+        {% endmacro %}
+        {% for r in record.rows %}{{ line(r.label, r.value, r.unit, r.range) }}{% endfor %}
+        {% for _ in range(blank) %}{{ line() }}{% endfor %}
+      </div>
+      <datalist id="names">{% for s in specs %}<option value="{{ s.display }}">{% endfor %}</datalist>
+      <div class="row" style="margin-top:20px">
+        <button class="pill">{% if editing %}Read it again{% else %}Explain these{% endif %}</button>
+        <button class="btn" type="button" id="more">Add a row</button>
+      </div>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.state.nonce }}">
+(function () {
+  var units = {{ units|tojson }}, lines = document.getElementById('lines');
+  /* Picking a test fills in its usual unit. It stays editable, since the lab
+     may have used another one. */
+  lines.addEventListener('change', function (e) {
+    if (e.target.name !== 'label') return;
+    var unit = e.target.closest('.line').querySelector('[name=unit]');
+    if (!unit.value && units[e.target.value]) unit.value = units[e.target.value];
+  });
+  document.getElementById('more').addEventListener('click', function () {
+    var copy = lines.lastElementChild.cloneNode(true);
+    copy.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    lines.appendChild(copy);
+    copy.querySelector('input').focus();
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,43 @@
+{#
+  One test over time. Positions are worked out in labexplain/chart.py, so this
+  draws without any script and prints. The table under each chart carries the
+  same numbers for anyone who cannot use the picture.
+#}
+{% macro trend_plot(s) %}
+{{ one_plot(s, chart(s), 'wide') }}{{ one_plot(s, chart(s, 320), 'slim') }}
+{% endmacro %}
+
+{% macro one_plot(s, c, size) %}
+<div class="plot {{ size }}">
+  <svg viewBox="0 0 {{ c.width }} {{ c.height }}" role="group" aria-label="{{ s.name }} over time. {{ s.text }}">
+    {% if c.band_top is not none %}<rect class="band" x="{{ c.left }}" y="{{ c.band_top }}" width="{{ c.right - c.left }}" height="{{ c.band_height }}"/>{% endif %}
+    {% for t in c.y_ticks %}<line class="grid" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.at }}" y2="{{ t.at }}"/><text x="{{ c.left - 10 }}" y="{{ t.at + 4 }}" text-anchor="end">{{ t.label }}</text>{% endfor %}
+    {% for l in c.limits %}<line class="limit" x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ l.y }}" y2="{{ l.y }}"/><text class="limit-t" x="{{ l.label_x }}" y="{{ l.label_y }}" text-anchor="{{ l.anchor }}">{{ l.label }}</text>{% endfor %}
+    {% for t in c.x_ticks %}<text x="{{ t.at }}" y="{{ c.height - 6 }}" text-anchor="middle">{{ t.label }}</text>{% endfor %}
+    <path class="line" d="{{ c.path }}"/>
+    {% for d in c.dots %}<g class="dot" tabindex="0" role="img" aria-label="{{ d.when }}: {{ d.value }} {{ s.unit }}, {{ d.tier }}" data-value="{{ d.value }} {{ s.unit }}" data-when="{{ d.when }}" data-tier="{{ d.tier }}"><circle class="hit" cx="{{ d.x }}" cy="{{ d.y }}" r="17"/><circle cx="{{ d.x }}" cy="{{ d.y }}" r="5.5"/></g>{% endfor %}
+    <text class="end" x="{{ c.dots[-1].x + 14 }}" y="{{ c.dots[-1].y + 5 }}">{{ c.dots[-1].value }}</text>
+  </svg>
+  <div class="tip" aria-hidden="true"></div>
+</div>
+{% endmacro %}
+
+{% macro trend_card(s, i=0) %}
+{% set c = chart(s) %}
+<article class="trend card reveal" style="--i:{{ i }}">
+  <div class="trend-h">
+    <h3>{{ s.name }}</h3>
+    <span class="v">{% if s.verdict == 'more' %}Changed{% elif s.verdict == 'normal' %}Ordinary variation{% else %}Cannot say{% endif %}</span>
+  </div>
+  {{ trend_plot(s) }}
+  <p class="say">{{ s.text }}</p>
+  {% if not s.same_ref and s.ref %}<p class="say">These reports printed different ranges for this test. The one drawn is from the latest report.</p>{% endif %}
+  <details class="more">
+    <summary>Show as a table</summary>
+    <div class="tblw"><table class="tbl">
+      <thead><tr><th>Date</th><th class="r">Result</th><th>Status</th></tr></thead>
+      <tbody>{% for d in c.dots %}<tr><td>{{ d.when }}</td><td class="r">{{ d.value }} {{ s.unit }}</td><td>{{ d.tier }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</article>
+{% endmacro %}

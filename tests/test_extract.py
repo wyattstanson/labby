@@ -132,7 +132,7 @@ class TestToObservation:
         assert round(obs.ref.low, 1) == 70.3 and round(obs.ref.high, 1) == 99.1
 
     def test_unknown_parameter_is_reported_not_dropped(self):
-        obs, err = to_observation(RawResult("Vitamin B12", "180", "pg/mL", "211 - 911"))
+        obs, err = to_observation(RawResult("Homocysteine", "18", "umol/L", ""))
         assert obs is None and "not in our parameter list" in err
 
     def test_unrecognised_unit_refuses_rather_than_guessing(self):

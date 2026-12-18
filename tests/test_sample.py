@@ -29,7 +29,7 @@ def test_sample_shows_each_kind_of_result():
 
 def test_sample_includes_a_row_we_cannot_explain():
     r = sample_report()
-    assert [raw.label for raw, _ in r.skipped] == ["Vitamin B12"]
+    assert [raw.label for raw, _ in r.skipped] == ["Reticulocyte Hb Equivalent"]
 
 
 def test_sample_has_no_critical_value():

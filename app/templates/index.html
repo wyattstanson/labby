@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_finding.html" import finding_card, gauge_bar, tier_label %}
+{% from "_chart.html" import trend_plot %}
 {% block title %}Labby: your blood test in plain language{% endblock %}
 
 {% block head %}
@@ -64,6 +65,37 @@
 .upload.ready .chosen{color:var(--text)}
 .upload.ready .chosen b{font-weight:500}
 
+.opts{padding:0 18px 12px}
+.opts summary{width:max-content;max-width:100%;padding:10px 0;cursor:pointer;font-size:15.5px;color:var(--text-2)}
+.opts summary:hover{color:var(--text)}
+.opts .g{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:14px;padding:10px 0 12px}
+.opts p{font-size:14.5px;color:var(--text-3);line-height:1.6;max-width:70ch}
+.alt{margin-top:22px;text-align:center;font-size:16px;color:var(--text-2)}
+@media (max-width:700px){.opts .g{grid-template-columns:1fr 1fr}.opts .g .field:first-child{grid-column:1/3}}
+
+/* ---- what is different -------------------------------------------------- */
+.diff{display:grid;gap:22px}
+.diff .note-card{padding:clamp(26px,3vw,40px)}
+.diff h3{font-size:clamp(23px,2.2vw,29px);line-height:1.22;margin-bottom:12px}
+.diff p{font-size:17px;max-width:58ch}
+.diff .chart{display:grid;gap:30px;align-items:center}
+.diff .chart .trend-h h4{font-size:17px;font-weight:500}
+.diff .duo{display:grid;gap:22px}
+@media (min-width:980px){.diff .chart{grid-template-columns:.8fr 1.2fr;gap:48px}.diff .duo{grid-template-columns:1.25fr 1fr}}
+.quote-hi{margin-top:20px;padding:20px 22px;border-radius:20px;background:rgba(255,255,255,.055);border:1px solid var(--hair);font-size:17px;line-height:1.8;color:var(--text)}
+.joined{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.joined span{padding:7px 14px;border-radius:50px;font-size:14.5px;background:rgba(242,103,93,.1);border:1px solid rgba(242,103,93,.35)}
+
+/* ---- built from complaints ---------------------------------------------- */
+.ledger{max-width:1060px;margin:0 auto}
+.ledger li{display:grid;grid-template-columns:72px minmax(0,1fr) minmax(0,1.25fr);gap:6px 32px;align-items:baseline;padding:22px 4px;border-top:1px solid var(--hair)}
+.ledger{list-style:none;padding:0}
+.ledger .n{font-size:30px;font-weight:500;line-height:1;font-variant-numeric:tabular-nums}
+.ledger .p{font-size:17px;color:var(--text-2)}
+.ledger .a{font-size:17.5px}
+.ledger-note{max-width:1060px;margin:22px auto 0;font-size:15px;color:var(--text-3)}
+@media (max-width:760px){.ledger li{grid-template-columns:54px 1fr}.ledger .a{grid-column:2}}
+
 /* ---- process ------------------------------------------------------------ */
 .note{display:flex;align-items:center;gap:14px;width:max-content;max-width:100%;margin:0 auto 46px;padding:14px 24px 14px 14px;
   border-radius:20px;font-size:clamp(15.5px,1.35vw,19px);font-weight:500}
@@ -114,6 +146,7 @@
 .count{font-size:15px;font-weight:500;color:var(--yellow);white-space:nowrap}
 .pcard p{margin-top:10px;font-size:15.5px;color:var(--text-2);line-height:1.6}
 .chips{list-style:none;margin:auto 0 0;padding:22px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.chips a{text-decoration:none}
 .chips li{padding:6px 12px;border-radius:50px;font-size:13.5px;color:var(--text-2);background:rgba(255,255,255,.055);
   border:1px solid var(--hair);transition:color .25s,border-color .25s,background .25s}
 .pcard:hover .chips li{border-color:rgba(236,194,70,.28)}
@@ -141,7 +174,7 @@
   <div class="wrap">
     <div class="hero-panel glass leaf">
       <h1>Your blood test, <span class="grad shine">in plain language</span></h1>
-      <p class="sub">Upload the PDF your lab sent you. Every value is checked against the range printed on your report, then explained.</p>
+      <p class="sub">Upload the PDF your lab sent you. Every value is checked against your lab&rsquo;s own range, then explained in English or Hindi.</p>
       <div class="ctas">
         <a class="pill" href="#upload">Upload a report</a>
         <a class="pill pill-o" href="/sample">See a sample<small>no upload needed</small></a>
@@ -174,9 +207,18 @@
       <label class="drop" id="drop">
         <span class="drop-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5"/><path d="M3.5 15v2.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5V15"/></svg></span>
         <span class="drop-t" id="drop-t">Drop your report here</span>
-        <span class="drop-s">or <b>browse</b> for a PDF, up to 10&nbsp;MB</span>
-        <input id="report" name="report" type="file" accept="application/pdf,.pdf" required>
+        <span class="drop-s">or <b>browse</b> for a PDF, up to 10&nbsp;MB. Choose several to compare them.</span>
+        <input id="report" name="report" type="file" accept="application/pdf,.pdf" multiple required>
       </label>
+      <details class="opts">
+        <summary>Add a password, age or sex</summary>
+        <div class="g">
+          <label class="field">PDF password<input class="in" type="password" name="password" autocomplete="off"></label>
+          <label class="field">Age<input class="in" name="age" inputmode="numeric" maxlength="3"></label>
+          <label class="field">Sex<select class="in" name="sex"><option value="">Not given</option><option value="female">Female</option><option value="male">Male</option></select></label>
+        </div>
+        <p>All optional. The password opens the file once. Age and sex are read from the report when it prints them, and decide which of your lab&rsquo;s ranges applies.</p>
+      </details>
       <div class="drop-foot">
         <p class="chosen" id="chosen" aria-live="polite">No file chosen yet</p>
         <button class="pill" id="go" type="submit">
@@ -185,6 +227,44 @@
         </button>
       </div>
     </form>
+    <p class="alt">Only have it on paper, or as a photo? <a class="link" href="/enter">Type the values in</a>.</p>
+  </div>
+</section>
+
+<section class="sec" id="different">
+  <div class="wrap">
+    <div class="sh reveal up">
+      <h2>A red flag is where most tools stop</h2>
+      <p>These are real outputs from the sample report.</p>
+    </div>
+    <div class="diff">
+      <div class="note-card card reveal">
+        <div class="chart">
+          <div>
+            <h3>It knows the difference between a change and a wobble</h3>
+            <p>Every blood test drifts by itself. Haemoglobin barely moves, triglycerides swing by half. Labby compares each change with how much that test normally varies before calling it one.</p>
+            <div class="ctas"><a class="pill pill-o" href="/sample/trends">See a year of results<small>three sample reports</small></a></div>
+          </div>
+          <div>
+            <div class="trend-h"><h4>{{ trend.name }}, {{ trend.unit }}</h4></div>
+            {{ trend_plot(trend) }}
+            <p class="say" style="margin-top:12px;font-size:15.5px;color:var(--text-2)">{{ trend.text }}</p>
+          </div>
+        </div>
+      </div>
+      <div class="duo">
+        <div class="note-card card reveal" style="--i:0">
+          <h3>Several flags can be one story</h3>
+          <p>{{ pattern.text }}</p>
+          <div class="joined">{% for code in pattern.codes %}{% for item in preview_all if item.finding.code == code %}<span>{{ item.finding.display }} {{ shown(item.finding.value) }}</span>{% endfor %}{% endfor %}</div>
+        </div>
+        <div class="note-card card reveal" style="--i:1">
+          <h3>One button to Hindi</h3>
+          <p>For the parent who asks you to read it to them. Your device can read it aloud too.</p>
+          <p class="quote-hi" lang="hi">{{ hi.HINDI['hemoglobin'].what }}</p>
+        </div>
+      </div>
+    </div>
   </div>
 </section>
 
@@ -237,6 +317,21 @@
   </div>
 </section>
 
+<section class="sec" id="complaints">
+  <div class="wrap">
+    <div class="sh reveal up">
+      <h2>Built from what people complain about</h2>
+      <p>We sorted {{ research.REVIEWS }} public reviews of {{ research.APPS }} lab and health apps by subject. Here are eight of the {{ research.COMPLAINTS|length }} subjects that kept coming up, and what was done about each.</p>
+    </div>
+    <ul class="ledger">
+      {% for c in complaints %}
+      <li class="reveal up"><span class="n">{{ c.reviews }}</span><span class="p">{{ c.problem }}</span><span class="a">{{ c.answer }}</span></li>
+      {% endfor %}
+    </ul>
+    <p class="ledger-note">Reviews mentioning each subject, by keyword, in a sample that leans towards unhappy ones. <a class="link" href="/evidence">How this was counted, and the studies behind the rest</a>.</p>
+  </div>
+</section>
+
 <section class="sec" id="limits">
   <div class="wrap">
     <div class="sh reveal up">
@@ -256,8 +351,8 @@
       </div>
       <div class="q card reveal" style="--i:2">
         <span class="q-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 11V8a6 6 0 0 1 12 0v3"/><rect x="4" y="11" width="16" height="10" rx="2.5"/></svg></span>
-        <p>Your PDF is read in memory and dropped when the page loads. Nothing is saved, nothing is logged, and no third party is contacted.</p>
-        <p class="q-label grad">Nothing kept</p>
+        <p>Your PDF is read in memory and dropped when the page loads. If you choose to save a report, it stays in your own browser. No third party is contacted.</p>
+        <p class="q-label grad">No copy on our side</p>
       </div>
     </div>
   </div>
@@ -267,7 +362,7 @@
   <div class="wrap">
     <div class="sh reveal up">
       <h2>Panels it reads</h2>
-      <p>{{ params|length }} parameters across {{ panels|length }} panels, with adult reference values. Anything else on your report is listed with the reason, never hidden.</p>
+      <p>{{ params|length }} parameters across {{ panels|length }} panels, for adults. Anything else on your report is checked against the range your lab printed, or listed with the reason.</p>
       <div class="ctas center">
         <a class="pill" href="#upload">Upload a report</a>
         <a class="pill pill-o" href="/sample">See a sample<small>no upload needed</small></a>
@@ -278,7 +373,7 @@
       <div class="pcard card reveal r" style="--i:{{ loop.index0 % 3 }}">
         <div class="pcard-h"><h3>{{ p.name }}</h3><span class="count">{{ p.params|length }} parameters</span></div>
         <p>{{ p.blurb }}</p>
-        <ul class="chips">{% for name in p.params %}<li>{{ name }}</li>{% endfor %}</ul>
+        <ul class="chips">{% for s in p.specs %}<li><a href="/tests/{{ s.code }}">{{ s.display }}</a></li>{% endfor %}</ul>
       </div>
       {% endfor %}
     </div>
@@ -291,7 +386,7 @@
 {% endblock %}
 
 {% block scripts %}
-<script>
+<script nonce="{{ request.state.nonce }}">
 (function () {
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -304,10 +399,17 @@
     return n < 1048576 ? Math.max(1, Math.round(n / 1024)) + ' KB' : (n / 1048576).toFixed(1) + ' MB';
   }
   function show() {
-    var f = input.files && input.files[0];
+    var n = input.files ? input.files.length : 0, f = n && input.files[0];
     form.classList.toggle('ready', !!f);
     title.textContent = f ? 'Ready when you are' : 'Drop your report here';
+    label.textContent = n > 1 ? 'Compare these reports' : 'Explain my report';
     chosen.textContent = '';
+    if (n > 1) {
+      chosen.textContent = n > {{ MAX_FILES }} ? 'Please choose at most {{ MAX_FILES }} reports.' : n + ' reports chosen';
+      go.disabled = n > {{ MAX_FILES }};
+      return;
+    }
+    go.disabled = false;
     if (!f) { chosen.textContent = 'No file chosen yet'; return; }
     var b = document.createElement('b');
     b.textContent = f.name;                    // textContent: a crafted file
@@ -328,8 +430,10 @@
   form.addEventListener('submit', function () {
     if (!input.files || !input.files.length) return;
     go.disabled = true;
-    label.textContent = 'Reading your report\u2026';
+    label.textContent = input.files.length > 1 ? 'Reading your reports\u2026' : 'Reading your report\u2026';
   });
+  // Coming back with the Back button must not leave the button disabled.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) show(); });
 
   /* Panel slider: buttons step one card; the ends are found by observing the
      first and last card, not by listening to scroll. */

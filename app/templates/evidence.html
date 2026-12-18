@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Evidence and accuracy{% endblock %}
+
+{% block head %}
+<style>
+.bars{display:grid;gap:0;margin:8px 0 0}
+.b{display:grid;grid-template-columns:190px minmax(0,1fr);gap:4px 20px;padding:15px 0;border-top:1px solid var(--hair)}
+.b:first-child{border-top:0}
+.b h3{font-size:17px;line-height:1.35}
+.b .m{display:flex;align-items:center;gap:12px;height:24px}
+.b .m i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--yellow)}
+.b .m span{font-size:15px;font-weight:500;font-variant-numeric:tabular-nums}
+.b p{grid-column:2;font-size:15.5px;color:var(--text-2);line-height:1.6}
+.b p b{font-weight:500;color:var(--text)}
+.study{display:grid;gap:6px 34px;padding:24px 0;border-top:1px solid var(--hair)}
+.study:first-child{border-top:0}
+.study h3{font-size:19px;line-height:1.4;font-weight:500}
+.study .d{font-size:14.5px;color:var(--text-3)}
+.study .c{font-size:16px;color:var(--text-2)}
+@media (min-width:900px){.study{grid-template-columns:1.2fr 1fr}.study .d{grid-column:1}.study .c{grid-column:2;grid-row:1/3}}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:22px;margin:24px 0 30px}
+.big div{display:grid;gap:4px}
+.big b{font-size:44px;font-weight:500;line-height:1;letter-spacing:-.02em}
+.big span{font-size:15px;color:var(--text-2)}
+@media (max-width:640px){.b{grid-template-columns:1fr}.b p{grid-column:1}}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="rhero">
+  <div class="wrap">
+    <div class="phead">
+      <h1>Why it works this way</h1>
+      <p>Before this version was built, {{ research.REVIEWS }} public reviews of {{ research.APPS }} apps were collected and sorted by subject, alongside studies of how lab results are explained and misunderstood. This is what they said, what changed because of it, and how well the reader does.</p>
+    </div>
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap">
+    <h2>What people complain about</h2>
+    <p class="lead-in">Reviews that mention each subject, out of {{ research.REVIEWS }} from explainer apps, Indian lab apps and patient portals.</p>
+    <div class="note-card card reveal">
+      <div class="bars">
+        {% set top = research.COMPLAINTS[0].reviews %}
+        {% for c in research.COMPLAINTS %}
+        <div class="b">
+          <h3>{{ c.theme }}</h3>
+          <div class="m"><i style="width:{{ (c.reviews / top * 82)|round(1) }}%" aria-hidden="true"></i><span>{{ c.reviews }}</span></div>
+          <p>{{ c.problem }} <b>{{ c.answer }}</b></p>
+        </div>
+        {% endfor %}
+      </div>
+      <details class="more">
+        <summary>Show as a table</summary>
+        <div class="tblw"><table class="tbl">
+          <thead><tr><th>Subject</th><th class="r">Reviews</th><th class="r">Three stars or fewer</th><th class="r">Apps</th></tr></thead>
+          <tbody>{% for c in research.COMPLAINTS %}<tr><td>{{ c.theme }}</td><td class="r">{{ c.reviews }}</td><td class="r">{{ c.low }}</td><td class="r">{{ c.apps }}</td></tr>{% endfor %}</tbody>
+        </table></div>
+      </details>
+      <p style="margin-top:20px;font-size:14.5px;color:var(--text-3)">How to read this: a review counts when it contains a keyword for the subject, so the numbers are approximate and one review can count more than once. Reviews of lab apps and portals were collected from the critical end on purpose. These are counts in a sample, not how common a problem is.</p>
+    </div>
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap">
+    <h2>What studies found</h2>
+    <p class="lead-in">Read from their published abstracts.</p>
+    <div class="note-card card reveal">
+      {% for s in research.STUDIES %}
+      <div class="study"><h3>{{ s.finding }}</h3><p class="d">{{ s.design }} {{ s.source }}</p><p class="c">{{ s.change }}</p></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+{% if research.BENCHMARK %}
+{% set b = research.BENCHMARK %}
+<section class="rsec" id="accuracy">
+  <div class="wrap">
+    <h2>How well it reads</h2>
+    <p class="lead-in">{{ b.reports }} made-up reports in {{ b.layouts|length }} layouts, {{ '{:,}'.format(b.rows) }} results in all, each with a known right answer. The first version of this reader took the same test.</p>
+    <div class="note-card card reveal">
+      <div class="tblw"><table class="tbl">
+        <thead><tr><th></th><th class="r">First version</th><th class="r">Now</th></tr></thead>
+        <tbody>
+          {% for label, key in [('Read and judged correctly', 'right'), ('Shown as not read, with a reason', 'refused'), ('Missed without a word', 'missed'), ('Judged wrongly', 'wrong'), ('False emergency warnings', 'false_critical')] %}
+          <tr><td>{{ label }}</td><td class="r">{{ '{:,}'.format(b.first[key]) }}</td><td class="r">{{ '{:,}'.format(b.now[key]) }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table></div>
+      <details class="more"><summary>Show each layout</summary><div class="tblw"><table class="tbl">
+        <thead><tr><th>Layout</th><th class="r">Results</th><th class="r">First version</th><th class="r">Now</th></tr></thead>
+        <tbody>{% for l in b.layouts %}<tr><td>{{ l.name }}</td><td class="r">{{ l.rows }}</td><td class="r">{{ '%.1f'|format(l.first * 100) }}%</td><td class="r">{{ '%.1f'|format(l.now * 100) }}%</td></tr>{% endfor %}</tbody>
+      </table></div></details>
+      <p style="margin-top:20px;font-size:14.5px;color:var(--text-3)">These reports were drawn by the same person who wrote the reader, and the reader was corrected until it passed them. So this shows that known formats are handled. It does not show how it does on a real lab's PDF, and that has not been measured yet.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="rsec">
+  <div class="wrap" style="padding-bottom:90px">
+    <h2>Where the numbers come from</h2>
+    <p class="lead-in">Every limit and formula in the product, with its source.</p>
+    <div class="note-card card reveal"><div class="tblw"><table class="tbl">
+      <thead><tr><th>Used for</th><th>Source</th></tr></thead>
+      <tbody>{% for s in research.SOURCES %}<tr><td style="white-space:nowrap">{{ s.used_for }}</td><td>{{ s.source }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p style="margin-top:20px">No clinician has reviewed these limits yet. Until one has, every results page says so.</p></div>
+  </div>
+</section>
+{% endblock %}

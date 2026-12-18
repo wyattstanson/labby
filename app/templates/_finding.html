@@ -5,6 +5,9 @@
   The gauge band is the reference range and the marker is the measurement. A
   test asserts the marker cannot land on the wrong side of the band for the
   tier shown beside it.
+
+  Elements marked `en` and `hi` are the same sentence in two languages. The
+  report page shows one set at a time.
 #}
 {% macro tier_label(f) -%}
   {%- if f.tier == Tier.IN_RANGE %}in range
@@ -26,26 +29,54 @@
 
 {% macro finding_card(item, i=0, reveal=True, compact=False) %}
 {% set f = item.finding %}
-<article class="f {{ f.colour }}{% if reveal %} reveal{% else %} visible{% endif %}" style="--i:{{ i }}">
+{% set raw = f.observation.raw %}
+<article class="f {{ f.colour }}{% if reveal %} reveal{% else %} visible{% endif %}" style="--i:{{ i }}"{% if not compact %} id="r-{{ f.code|replace(':', '-') }}"{% endif %}>
   <div class="f-top">
+    {% if compact -%}
     <span class="f-name">{{ f.display }}</span>
     <span class="tier">{{ tier_label(f) }}</span>
-    <span class="f-val">{{ '%g'|format(f.value) }}<span class="f-unit">{{ unit(f.unit) }}</span></span>
+    {%- else -%}
+    <span class="f-name en">{{ f.display }}</span>
+    <span class="f-name hi" lang="hi">{{ hi.name_of(f) }}</span>
+    <span class="tier en">{{ tier_label(f) }}</span>
+    <span class="tier hi" lang="hi">{{ hi.tier_label(f) }}</span>
+    {%- if item.distance %}
+    <span class="f-far en">{{ item.distance }}</span>
+    <span class="f-far hi" lang="hi">{{ item.distance_hi }}</span>
+    {%- endif %}
+    {%- endif %}
+    <span class="f-val">{{ shown(f.value) }}<span class="f-unit">{{ unit(f.unit) }}</span></span>
   </div>
   {{ gauge_bar(f, i) }}
   {% if f.observation.ref %}
-  <p class="f-ref"><b>{{ f.observation.ref.describe(unit(f.unit)) }}</b>
+  <p class="f-ref en"><b>{{ f.observation.ref.describe(unit(f.unit)) }}</b>
     {%- if f.observation.ref.source == RangeSource.REPORT %} is the range on your report
     {%- else %} is our reference range, because your report printed none{% endif %}</p>
+  {% if not compact %}<p class="f-ref hi" lang="hi">{{ hi.range_line(f) }}</p>{% endif %}
   {% endif %}
   {% if not compact %}
-  <div class="f-body"><p>{{ item.text }}</p></div>
-  {% if item.lifestyle %}
-  <div class="f-tips">
-    <h3>What tends to move it</h3>
-    <p>{{ item.lifestyle }}</p>
+  {% set calm = f.tier == Tier.IN_RANGE %}
+  {% if calm %}<details class="more"><summary><span class="en">What this measures</span><span class="hi" lang="hi">यह क्या मापता है</span></summary>{% endif %}
+  <div class="f-body en"><p>{{ item.text }}</p></div>
+  {% if item.text_hi %}<div class="f-body hi" lang="hi"><p>{{ item.text_hi }}</p></div>{% endif %}
+  {% if item.near_limit %}
+  <p class="f-near en">{{ REPEAT_NOTE }}</p>
+  <p class="f-near hi" lang="hi">{{ REPEAT_NOTE_HI }}</p>
+  {% endif %}
+  {% if item.lifestyle or item.skew %}
+  <div class="f-tips en">
+    {% if item.lifestyle %}<h3>What tends to move it</h3><p>{{ item.lifestyle }}</p>{% endif %}
+    {% if item.skew %}<h3>What can throw it off</h3><p>{{ item.skew }}</p>{% endif %}
   </div>
   {% endif %}
+  {% if item.lifestyle_hi %}
+  <div class="f-tips hi" lang="hi"><h3>इस पर किन चीज़ों का असर होता है</h3><p>{{ item.lifestyle_hi }}</p></div>
+  {% endif %}
+  <div class="f-src">
+    <span>{% if raw.range_text or raw.unit_text %}Read from this line{% if report is defined and report.pages > 1 %}, page {{ raw.page }}{% endif %}: {% endif %}<code>{{ raw.label }} {{ raw.value_text }} {{ raw.unit_text }} {{ raw.range_text }}</code></span>
+    {% if known(f.code) %}<a class="link" href="/tests/{{ f.code }}" target="_blank" rel="noopener">About this test</a>{% endif %}
+  </div>
+  {% if calm %}</details>{% endif %}
   {% endif %}
 </article>
 {% endmacro %}

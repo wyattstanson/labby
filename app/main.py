@@ -1,11 +1,12 @@
-"""The web prototype: upload a report, read what it means.
+"""The web app: upload a report, read what it means.
 
     D:/venvs/labrep/Scripts/python.exe -m uvicorn app.main:app --reload
 
 Privacy is a design constraint, not a feature. The uploaded PDF is read from
 memory and discarded when the request ends. Nothing is written to disk, there
-is no database, and no identifying detail from the report is logged. That is
-cheap to do now and very hard to retrofit, which is why it is done now.
+is no database on this side, and no identifying detail from the report is
+logged. Keeping reports over time happens in the visitor's own browser, and the
+server sees a saved report again only while it compares it.
 
 Fonts and media are served from this app, never a CDN: a page about someone's
 blood results should not tell a third party that the request happened.
@@ -13,30 +14,59 @@ blood results should not tell a third party that the request happened.
 from __future__ import annotations
 
 import io
+import json
 from collections import OrderedDict
+from datetime import date
+from functools import lru_cache, partial
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI, File, Request, UploadFile
-from fastapi.responses import HTMLResponse
+import anyio
+import anyio.to_thread
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.formparsers import MultiPartParser
 
+from app.records import (MAX_ROWS, BadRecord, Record, Row, parse_record,
+                         parse_records, to_record)
+from app.security import Guard
+from labexplain import evidence as research
+from labexplain import hindi
+from labexplain.chart import chart
+from labexplain.copy import COPY
 from labexplain.display import gauge
-from labexplain.models import COLOUR, RangeSource, Tier
-from labexplain.parameters import SPECS
-from labexplain.pipeline import UnreadableReport, analyse
-from labexplain.sample import sample_report
+from labexplain.explain import MINOR_NOTICE, PRE_RELEASE
+from labexplain.export import to_csv, to_dict, to_fhir, to_text
+from labexplain.models import COLOUR, Finding, RangeSource, Tier, _num
+from labexplain.nuance import REPEAT_NOTE, REPEAT_NOTE_HI
+from labexplain.parameters import BY_CODE, SPECS
+from labexplain.pipeline import (DamagedPdf, PasswordNeeded, Report,
+                                 UnreadableReport, analyse)
+from labexplain.reference import CVI, change_limits
+from labexplain.sample import sample_history, sample_report
+from labexplain.trends import DIFFERENT_LABS, compare
 from labexplain.units import display as display_unit
+from labexplain.units import normalise as normalise_unit
 
 BASE = Path(__file__).resolve().parent
 STATIC = BASE / "static"
 MAX_BYTES = 10 * 1024 * 1024
+MAX_FILES = 6
+#: Several reports at once, plus room for the form around them.
+MAX_BODY = 30 * 1024 * 1024
 # Starlette spools any upload part over 1 MB to a temporary file on disk.
 # Raise the spool limit past our own cap so a report is only ever held in
-# memory; anything larger is refused by _reject before it is parsed.
-MultiPartParser.spool_max_size = MAX_BYTES + 1024 * 1024
+# memory; anything larger is refused by the Guard before it is parsed.
+MultiPartParser.spool_max_size = MAX_BODY + 1024 * 1024
 PDF_MAGIC = b"%PDF-"
+
+#: Parsing is CPU work. Two at a time, off the event loop, so one long PDF does
+#: not stop everyone else's page from loading.
+_PARSING = anyio.CapacityLimiter(2)
 
 #: Optional assets. The page only references them if they are present, so a
 #: missing file never becomes a 404 in the console.
@@ -49,36 +79,71 @@ PANEL_BLURBS = {
     "CBC": "Red cells, white cells and platelets: the counts behind most anaemia and infection checks.",
     "Lipid profile": "Cholesterol fractions and triglycerides, read against your lab's targets and the NCEP scale.",
     "Thyroid": "TSH and the thyroid hormones it controls, total and free.",
-    "Glycaemic": "Fasting and post-meal glucose and HbA1c, with the ADA diabetes bands.",
+    "Glycaemic": "Fasting, random and post-meal glucose and HbA1c, with the ADA diabetes bands.",
     "Liver (LFT)": "Liver enzymes, bilirubin and the proteins the liver makes.",
-    "Kidney (KFT)": "Creatinine, urea and the electrolytes your kidneys keep in balance.",
+    "Kidney (KFT)": "Creatinine, eGFR, urea and the minerals your kidneys keep in balance.",
+    "Vitamins and iron": "Vitamin D, B12 and folate, and the four tests that together describe your iron.",
+    "Inflammation": "ESR and CRP: signs that something is going on, without saying what.",
+    "Clotting": "How long blood takes to clot, including INR for people on blood thinners.",
 }
 
-app = FastAPI(title="Labby", docs_url=None, redoc_url=None)
+
+#: The subjects worth the landing page. The rest are on /evidence.
+_FEATURED = ("Plain words", "Paywalls and fees", "Crashes and errors", "Trends over time",
+             "Privacy and spam", "Family members", "Export and sharing", "Wrong results")
+
+
+def shown(value: float) -> str:
+    """A value as a person would write it. Conversions can leave long tails."""
+    return _num(round(value, 2) if abs(value) >= 0.1 else value)
+
+
+def printed_differently(f: Finding) -> bool:
+    raw = f.observation.raw
+    return bool(raw.unit_text) and normalise_unit(raw.unit_text) != f.unit
+
+
+app = FastAPI(title="Labby", docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(Guard, max_body=MAX_BODY)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))
 templates.env.globals.update(
     COLOUR=COLOUR, Tier=Tier, RangeSource=RangeSource,
-    unit=display_unit, gauge=gauge,
+    unit=display_unit, gauge=gauge, num=_num, shown=shown, chart=chart, hi=hindi,
+    printed_differently=printed_differently, known=BY_CODE.__contains__,
+    REPEAT_NOTE=REPEAT_NOTE, REPEAT_NOTE_HI=REPEAT_NOTE_HI,
+    MINOR_NOTICE=MINOR_NOTICE, MAX_FILES=MAX_FILES, research=research,
     has_font=FONT_FILE.exists(), has_video=HERO_VIDEO.exists(),
 )
 
 
 def _panels() -> list[dict]:
-    grouped: OrderedDict[str, list[str]] = OrderedDict()
+    grouped: OrderedDict[str, list] = OrderedDict()
     for spec in SPECS:
-        grouped.setdefault(spec.panel, []).append(spec.display)
-    return [{"name": name, "params": params, "blurb": PANEL_BLURBS.get(name, "")}
-            for name, params in grouped.items()]
+        grouped.setdefault(spec.panel, []).append(spec)
+    return [{"name": name, "params": [s.display for s in specs], "specs": specs,
+             "blurb": PANEL_BLURBS.get(name, "")}
+            for name, specs in grouped.items()]
+
+
+@lru_cache(maxsize=1)
+def _sample() -> Report:
+    return sample_report()
+
+
+# -------------------------------------------------------------------- pages
 
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):
-    sample = sample_report()
-    items = {i.finding.code: i for i in sample.explanation.items}
+    items = {i.finding.code: i for i in _sample().explanation.items}
+    trends = {s.code: s for s in compare(sample_history()).series}
     return templates.TemplateResponse(request, "index.html", {
         "preview": [items[c] for c in ("ldl", "hemoglobin", "platelets")],
         "step": items["hemoglobin"],
+        "trend": trends["hemoglobin"],
+        "pattern": _sample().patterns[0], "preview_all": list(items.values()),
+        "complaints": [c for c in research.COMPLAINTS if c.theme in _FEATURED],
         "panels": _panels(),
         "params": [s.display for s in SPECS],
     })
@@ -86,28 +151,115 @@ def index(request: Request):
 
 @app.get("/sample", response_class=HTMLResponse)
 def sample(request: Request):
-    return templates.TemplateResponse(
-        request, "report.html", {"report": sample_report(), "is_sample": True})
+    return _report_page(request, _sample(), is_sample=True)
+
+
+@app.get("/sample/trends", response_class=HTMLResponse)
+def sample_trends(request: Request):
+    return _trends_page(request, sample_history(), is_sample=True)
+
+
+@app.get("/history", response_class=HTMLResponse)
+def history(request: Request):
+    return templates.TemplateResponse(request, "history.html", {})
+
+
+@app.get("/tests", response_class=HTMLResponse)
+def tests_index(request: Request):
+    return templates.TemplateResponse(request, "tests.html", {
+        "panels": _panels(), "count": len(SPECS), "copy": COPY})
+
+
+@app.get("/tests/{code}", response_class=HTMLResponse)
+def tests_one(request: Request, code: str):
+    spec = BY_CODE.get(code)
+    if spec is None:
+        raise HTTPException(404)
+    return templates.TemplateResponse(request, "test.html", {
+        "spec": spec, "copy": COPY[code], "hin": hindi.HINDI[code],
+        "cvi": CVI.get(code), "limits": change_limits(code),
+        "siblings": [s for s in SPECS if s.panel == spec.panel and s is not spec],
+        "notice": PRE_RELEASE,
+    })
+
+
+@app.get("/evidence", response_class=HTMLResponse)
+def evidence(request: Request):
+    return templates.TemplateResponse(request, "evidence.html", {"count": len(SPECS)})
+
+
+# ------------------------------------------------------------------ reading
+
+
+class _Problem:
+    """Why a file could not be read, in words the user can act on."""
+
+    def __init__(self, message: str, status: int, kind: str = "refused") -> None:
+        self.message, self.status, self.kind = message, status, kind
 
 
 @app.post("/analyse", response_class=HTMLResponse)
-async def analyse_upload(request: Request, report: UploadFile = File(...)):
-    data = await report.read(MAX_BYTES + 1)  # never hold more than the cap in memory
+async def analyse_upload(
+    request: Request,
+    report: Annotated[list[UploadFile], File()],
+    password: Annotated[str, Form(max_length=200)] = "",
+    age: Annotated[str, Form(max_length=5)] = "",
+    sex: Annotated[str, Form(max_length=6)] = "",
+):
+    if len(report) > MAX_FILES:
+        return _error(request, f"Please choose at most {MAX_FILES} reports at a time.", 400)
+    # An age typed today is wrong for last year's report, so it is only used
+    # when there is one file.
+    years = _age(age) if len(report) == 1 else None
+    done: list[Report] = []
+    for upload in report:
+        result = await _read(upload, password, years, _sex(sex))
+        if isinstance(result, _Problem):
+            return _error(request, result.message, result.status, kind=result.kind)
+        done.append(result)
+    return _report_page(request, done[0]) if len(done) == 1 else _trends_page(request, done)
 
-    problem = _reject(data, report.filename)
+
+@app.post("/api/analyse")
+async def analyse_api(
+    report: Annotated[UploadFile, File()],
+    password: Annotated[str, Form(max_length=200)] = "",
+    age: Annotated[str, Form(max_length=5)] = "",
+    sex: Annotated[str, Form(max_length=6)] = "",
+):
+    """The same reading as the page, as JSON. Nothing is kept here either."""
+    result = await _read(report, password, _age(age), _sex(sex))
+    if isinstance(result, _Problem):
+        return JSONResponse({"error": result.kind, "message": result.message},
+                            status_code=result.status)
+    return to_dict(result)
+
+
+async def _read(upload: UploadFile, password: str, age: float | None,
+                sex: str | None) -> Report | _Problem:
+    data = await upload.read(MAX_BYTES + 1)  # never hold more than the cap
+    name = (upload.filename or "your report")[:160]
+    problem = _reject(data)
     if problem:
-        return _error(request, problem, status=400)
-
+        return _Problem(problem, 400)
+    # BytesIO, not a temp file: the report never touches the disk.
+    work = partial(analyse, io.BytesIO(data), name=name, password=password or None,
+                   age=age, sex=sex)
     try:
-        # BytesIO, not a temp file: the report never touches the disk.
-        result = analyse(io.BytesIO(data), name=report.filename or "your report")
+        return await anyio.to_thread.run_sync(work, limiter=_PARSING)
+    except PasswordNeeded as exc:
+        if exc.wrong:
+            return _Problem(f"That password did not open {name}.", 401, "locked")
+        return _Problem(f"{name} is locked with a password.", 423, "locked")
     except UnreadableReport as exc:
-        return _error(request, str(exc), status=415)
+        return _Problem(str(exc), 415, "scan")
+    except DamagedPdf:
+        return _Problem(f"{name} starts like a PDF but could not be opened. It may have "
+                        f"been cut short while downloading, so try downloading it again.",
+                        422, "damaged")
 
-    return templates.TemplateResponse(request, "report.html", {"report": result})
 
-
-def _reject(data: bytes, filename: str | None) -> str | None:
+def _reject(data: bytes) -> str | None:
     """Validate the upload before handing it to a parser."""
     if not data:
         return "That file was empty. Please choose your report PDF and try again."
@@ -123,6 +275,133 @@ def _reject(data: bytes, filename: str | None) -> str | None:
     return None
 
 
-def _error(request: Request, message: str, status: int) -> HTMLResponse:
+def _age(text: str) -> float | None:
+    try:
+        n = float(text)
+    except ValueError:
+        return None
+    return n if 0 <= n <= 120 else None
+
+
+def _sex(text: str) -> str | None:
+    return text if text in ("male", "female") else None
+
+
+# ------------------------------------------- values typed, corrected, reopened
+
+
+@app.get("/enter", response_class=HTMLResponse)
+def enter(request: Request):
+    return _entry_page(request, Record())
+
+
+@app.post("/edit", response_class=HTMLResponse)
+def edit(request: Request, record: Annotated[str, Form()]):
+    return _entry_page(request, parse_record(record), editing=True)
+
+
+@app.post("/values", response_class=HTMLResponse)
+def values(
+    request: Request,
+    label: Annotated[list[str], Form()],
+    value: Annotated[list[str], Form()],
+    unit: Annotated[list[str], Form()],
+    limits: Annotated[list[str], Form()],
+    age: Annotated[str, Form(max_length=5)] = "",
+    sex: Annotated[str, Form(max_length=6)] = "",
+    when: Annotated[str, Form(max_length=10)] = "",
+    source: Annotated[str, Form(max_length=160)] = "",
+):
+    rows = [Row(label=a[:160], value=b[:60], unit=c[:60], range=d[:160])
+            for a, b, c, d in list(zip(label, value, unit, limits))[:MAX_ROWS]
+            if a.strip() and b.strip()]
+    if not rows:
+        return _error(request, "No values were filled in. Each row needs at least a test "
+                               "name and a result.", 400, kind="empty")
+    try:
+        on = date.fromisoformat(when) if when else None
+    except ValueError:
+        on = None
+    record = Record(source=source or "values you typed in", rows=rows, age=_age(age),
+                    sex=_sex(sex), date=on)      # type: ignore[arg-type]
+    return _report_page(request, record.build())
+
+
+@app.post("/report", response_class=HTMLResponse)
+def reopen(request: Request, record: Annotated[str, Form()]):
+    return _report_page(request, parse_record(record).build())
+
+
+@app.post("/trends", response_class=HTMLResponse)
+def trends(request: Request, records: Annotated[str, Form()]):
+    built = [r.build() for r in parse_records(records)]
+    return _report_page(request, built[0]) if len(built) == 1 else _trends_page(request, built)
+
+
+_EXPORTS = {
+    "csv": (to_csv, "text/csv; charset=utf-8", "labby-results.csv"),
+    "fhir": (lambda r: json.dumps(to_fhir(r), indent=2, ensure_ascii=False),
+             "application/fhir+json; charset=utf-8", "labby-results.fhir.json"),
+    "text": (to_text, "text/plain; charset=utf-8", "labby-summary.txt"),
+}
+
+
+@app.post("/export/{kind}")
+def export(kind: str, record: Annotated[str, Form()]):
+    if kind not in _EXPORTS:
+        raise HTTPException(404)
+    make, media, name = _EXPORTS[kind]
+    return Response(make(parse_record(record).build()), media_type=media,
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+# ---------------------------------------------------------------- rendering
+
+
+def _report_page(request: Request, report: Report, **extra) -> HTMLResponse:
+    return templates.TemplateResponse(request, "report.html", {
+        "report": report, "record": to_record(report).model_dump_json(),
+        "summary": to_text(report), **extra})
+
+
+def _trends_page(request: Request, reports: list[Report], **extra) -> HTMLResponse:
+    result = compare(reports)
+    return templates.TemplateResponse(request, "trends.html", {
+        "trends": result, "different_labs": DIFFERENT_LABS,
+        "records": [to_record(r).model_dump_json() for r in result.reports], **extra})
+
+
+def _entry_page(request: Request, record: Record, editing: bool = False) -> HTMLResponse:
+    return templates.TemplateResponse(request, "enter.html", {
+        "record": record, "editing": editing, "specs": SPECS,
+        "units": {s.display: display_unit(s.unit) for s in SPECS},
+        "blank": 3 if editing else 8})
+
+
+def _error(request: Request, message: str, status: int, kind: str = "refused"
+           ) -> HTMLResponse:
     return templates.TemplateResponse(
-        request, "error.html", {"message": message}, status_code=status)
+        request, "error.html", {"message": message, "kind": kind}, status_code=status)
+
+
+@app.exception_handler(BadRecord)
+async def bad_record(request: Request, exc: BadRecord):
+    return _error(request, "That saved report could not be opened. It may come from an "
+                           "older version, or the file may have been changed.", 400,
+                  kind="record")
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_form(request: Request, exc: RequestValidationError):
+    if request.url.path.startswith("/api/"):
+        return JSONResponse({"error": "invalid", "message": "Send one PDF in the form "
+                             "field named report."}, status_code=422)
+    return _error(request, "Something was missing from that form. Please go back and try "
+                           "again.", 422)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_error(request: Request, exc: StarletteHTTPException):
+    if exc.status_code == 404 and not request.url.path.startswith(("/api/", "/static/")):
+        return _error(request, "There is no page at that address.", 404, kind="missing")
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)

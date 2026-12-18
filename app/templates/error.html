@@ -1,26 +1,44 @@
 {% extends "base.html" %}
-{% block title %}Could not read that file{% endblock %}
+{% set titles = {'locked': 'This report is locked', 'scan': 'This one is a picture', 'damaged': 'That file is incomplete',
+                 'missing': 'Nothing here', 'empty': 'Nothing to read yet'} %}
+{% block title %}{{ titles.get(kind, 'Could not read that file') }}{% endblock %}
 {% block head %}
 <style>
-.rhero{position:relative;overflow:hidden;min-height:76dvh;display:flex;align-items:center;padding:140px 0 90px;background:var(--bg)}
+.rhero{min-height:76dvh;display:flex;align-items:center;padding:140px 0 90px}
 .rhero .wrap{width:100%}
 .errpanel{max-width:760px;padding:clamp(28px,3.6vw,48px)}
-.errpanel .kicker{margin-bottom:12px;font-size:15px;font-weight:500;color:var(--warn)}
 .errpanel h1{font-size:clamp(30px,3.4vw,46px);line-height:1.12}
-.errpanel p.msg{margin-top:16px;font-size:18px;color:var(--text-2);line-height:1.6;max-width:52ch}
+.errpanel p.msg{margin-top:16px;font-size:18px;color:var(--text-2);line-height:1.6;max-width:52ch;overflow-wrap:anywhere}
+.again{display:grid;gap:16px;margin-top:28px;max-width:460px}
+.again .in[type=file]{padding:11px 14px}
 </style>
 {% endblock %}
 {% block content %}
 <section class="rhero">
   <div class="wrap">
     <div class="errpanel glass leaf reveal up">
-      <p class="kicker">Not read</p>
-      <h1>We could not read that file</h1>
+      <h1>{{ titles.get(kind, 'We could not read that file') }}</h1>
       <p class="msg">{{ message }}</p>
+      {% if kind == 'locked' %}
+      <p class="msg">Labs usually say what the password is in the email or message that came with the report. Often it is a date of birth or a phone number. It is used once to open the file and is not kept.</p>
+      <form class="again" method="post" action="/analyse" enctype="multipart/form-data">
+        <label class="field">The same PDF again<input class="in" type="file" name="report" accept="application/pdf,.pdf" required></label>
+        <label class="field">Its password<input class="in" type="password" name="password" autocomplete="off" required></label>
+        <button class="pill">Open it</button>
+      </form>
+      {% elif kind == 'scan' %}
+      <p class="msg">Ask your lab for the digital PDF, which they can usually send again, or copy the numbers in by hand.</p>
+      <div class="ctas"><a class="pill" href="/enter">Type the values in</a><a class="pill pill-o" href="/#upload">Upload another<small>a digital PDF</small></a></div>
+      {% elif kind == 'empty' %}
+      <div class="ctas"><a class="pill" href="/enter">Type the values in</a></div>
+      {% elif kind == 'record' %}
+      <div class="ctas"><a class="pill" href="/history">My reports</a></div>
+      {% else %}
       <div class="ctas">
         <a class="pill" href="/#upload">Upload a report</a>
         <a class="pill pill-o" href="/sample">See a sample<small>no upload needed</small></a>
       </div>
+      {% endif %}
     </div>
   </div>
 </section>

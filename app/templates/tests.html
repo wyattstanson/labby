@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Every test Labby knows{% endblock %}
+
+{% block head %}
+<style>
+.find{max-width:520px;margin-top:28px}
+.find .in{min-height:56px;border-radius:50px;padding:0 24px;font-size:17px}
+.block{margin-bottom:46px}
+.block h2{margin-bottom:4px;font-size:26px}
+.block>p{margin-bottom:16px;color:var(--text-2);max-width:66ch}
+.tests{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr));column-gap:40px}
+.tests a{display:grid;gap:3px;padding:15px 0;border-top:1px solid var(--hair);text-decoration:none}
+.tests b{font-weight:500;font-size:18px;transition:color .2s}
+.tests a:hover b{color:var(--yellow)}
+.tests span{font-size:14.5px;line-height:1.5;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="rhero">
+  <div class="wrap">
+    <div class="phead">
+      <h1>{{ count }} tests, explained</h1>
+      <p>What each one measures, what moves it, and what a high or a low result can mean.</p>
+      <label class="find field"><span class="sr-only">Find a test</span><input class="in" id="find" type="search" placeholder="Find a test, such as SGPT or PCV" autocomplete="off"></label>
+    </div>
+  </div>
+</section>
+<section class="rsec">
+  <div class="wrap" style="padding-bottom:70px">
+    {% for p in panels %}
+    <div class="block">
+      <h2>{{ p.name }}</h2>
+      <p>{{ p.blurb }}</p>
+      <ul class="tests">
+        {% for s in p.specs %}<li data-find="{{ (s.display ~ ' ' ~ s.aliases|join(' '))|lower }}"><a href="/tests/{{ s.code }}"><b>{{ s.display }}</b><span>{{ copy[s.code].measures|first|upper }}{{ copy[s.code].measures[1:] }}.</span></a></li>{% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+    <p id="none" class="lead-in" role="status" hidden>No test by that name. If it is on your report, it will still be checked against the range your lab printed.</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script nonce="{{ request.state.nonce }}">
+document.getElementById('find').addEventListener('input', function () {
+  var q = this.value.trim().toLowerCase(), any = false;
+  document.querySelectorAll('.block').forEach(function (b) {
+    var here = false;
+    b.querySelectorAll('[data-find]').forEach(function (li) {
+      var hit = li.dataset.find.indexOf(q) !== -1;
+      li.hidden = !hit; here = here || hit;
+    });
+    b.hidden = !here; any = any || here;
+  });
+  document.getElementById('none').hidden = any;
+});
+</script>
+{% endblock %}

@@ -9,9 +9,9 @@ Three inputs can bear on a value:
 
 1. **Critical limits** (`ParamSpec.critical_*`). Checked first and never
    overridden. A critical value short-circuits the whole explanation layer.
-2. **Published guideline bands** (`ParamSpec.bands`), for the five parameters
+2. **Published guideline bands** (`ParamSpec.bands`), for the six parameters
    where a widely used scale exists: total cholesterol, LDL, triglycerides
-   (NCEP ATP III), HbA1c and fasting glucose (ADA).
+   (NCEP ATP III), HbA1c and fasting glucose (ADA), and eGFR (KDIGO).
 3. **The reference range printed on the patient's own report.**
 
 Where a guideline band and the printed range disagree, we take **whichever is
@@ -55,6 +55,9 @@ def classify(obs: Observation, spec: ParamSpec | None = None) -> Finding:
 
     verdicts = [v for v in (band_verdict, range_verdict) if v is not None]
     if not verdicts:
+        if obs.raw.range_note:
+            return Finding(observation=obs, tier=Tier.UNKNOWN,
+                           reason=f"{obs.raw.range_note}, so it is shown unjudged")
         return Finding(
             observation=obs,
             tier=Tier.UNKNOWN,
@@ -107,7 +110,7 @@ def _from_bands(obs: Observation, spec: ParamSpec) -> Finding:
     band = _band_for(obs.value, spec.bands)
     direction = None
     if band.tier is not Tier.IN_RANGE:
-        direction = "high"  # every banded parameter is "higher is worse"
+        direction = "low" if spec.lower_is_worse else "high"
     return Finding(
         observation=obs, tier=band.tier, direction=direction,
         band_label=band.label,
@@ -124,25 +127,25 @@ def _band_for(value: float, bands: tuple[Band, ...]) -> Band:
 
 
 def _from_range(obs: Observation, ref: RefRange) -> Finding:
-    where = ("your report" if ref.source is RangeSource.REPORT
-             else "our reference table")
+    where = ("printed on your report" if ref.source is RangeSource.REPORT
+             else "in our reference table")
     u = display_unit(obs.unit)
     if ref.low is not None and obs.value < ref.low:
         return Finding(
             observation=obs, tier=Tier.OUT_OF_RANGE, direction="low",
             reason=(f"{_num(obs.value)} {u} is below the range of "
-                    f"{ref.describe(u)} printed on {where}"),
+                    f"{ref.describe(u)} {where}"),
         )
     if ref.high is not None and obs.value > ref.high:
         return Finding(
             observation=obs, tier=Tier.OUT_OF_RANGE, direction="high",
             reason=(f"{_num(obs.value)} {u} is above the range of "
-                    f"{ref.describe(u)} printed on {where}"),
+                    f"{ref.describe(u)} {where}"),
         )
     return Finding(
         observation=obs, tier=Tier.IN_RANGE,
         reason=(f"{_num(obs.value)} {u} is within the range of "
-                f"{ref.describe(u)} printed on {where}"),
+                f"{ref.describe(u)} {where}"),
     )
 
 

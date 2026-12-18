@@ -1,0 +1,88 @@
+{
+ "reports": 132,
+ "rows": 2016,
+ "seed": 20261218,
+ "first_commit": "e6a7f93",
+ "first": {
+  "right": 809,
+  "refused": 293,
+  "missed": 909,
+  "wrong": 5,
+  "false_critical": 5
+ },
+ "now": {
+  "right": 2016,
+  "refused": 0,
+  "missed": 0,
+  "wrong": 0,
+  "false_critical": 0
+ },
+ "layouts": [
+  {
+   "name": "Four plain columns",
+   "rows": 192,
+   "first": 0.8229,
+   "now": 1.0
+  },
+  {
+   "name": "High and low flags",
+   "rows": 192,
+   "first": 0.875,
+   "now": 1.0
+  },
+  {
+   "name": "Dotted leaders",
+   "rows": 192,
+   "first": 0.8385,
+   "now": 1.0
+  },
+  {
+   "name": "Unit after the range",
+   "rows": 192,
+   "first": 0.0,
+   "now": 1.0
+  },
+  {
+   "name": "Unit before the result",
+   "rows": 192,
+   "first": 0.0,
+   "now": 1.0
+  },
+  {
+   "name": "Method column",
+   "rows": 192,
+   "first": 0.0104,
+   "now": 1.0
+  },
+  {
+   "name": "Long names, bracketed ranges",
+   "rows": 192,
+   "first": 0.0,
+   "now": 1.0
+  },
+  {
+   "name": "Labelled normal range",
+   "rows": 192,
+   "first": 0.0,
+   "now": 1.0
+  },
+  {
+   "name": "Ranges for men and women",
+   "rows": 168,
+   "first": 0.5119,
+   "now": 1.0
+  },
+  {
+   "name": "Indian counts and lakhs",
+   "rows": 144,
+   "first": 0.6042,
+   "now": 1.0
+  },
+  {
+   "name": "SI units",
+   "rows": 168,
+   "first": 0.875,
+   "now": 1.0
+  }
+ ]
+}

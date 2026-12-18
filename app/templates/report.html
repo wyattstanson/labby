@@ -1,17 +1,18 @@
 {% extends "base.html" %}
-{% from "_finding.html" import finding_card %}
+{% from "_finding.html" import finding_card, tier_label with context %}
 {% block title %}{% if is_sample %}Sample report{% else %}Your report explained{% endif %}{% endblock %}
 {% set ex = report.explanation %}
 {% set c = report.counts %}
 {% set total = report.findings|length %}
+{% set flagged = report.flagged|length %}
 
 {% block head %}
 <style>
-.rhero{position:relative;overflow:hidden;padding:136px 0 36px;background:var(--bg)}
 .sumpanel{padding:clamp(28px,3.4vw,46px)}
 .kicker{margin-bottom:12px;font-size:15px;font-weight:500;color:var(--yellow)}
 .sumpanel h1{max-width:30ch;font-size:clamp(26px,3vw,40px);line-height:1.18}
-.sum-bar{display:flex;max-width:780px;height:10px;margin:26px 0 16px;border-radius:50px;overflow:hidden;background:rgba(255,255,255,.08)}
+[data-lang=hi] .sumpanel h1{line-height:1.45}
+.sum-bar{display:flex;gap:2px;max-width:780px;height:10px;margin:26px 0 16px;border-radius:50px;overflow:hidden}
 .sum-bar span{flex:none}
 .js .visible .sum-bar span{animation:segIn 1.1s var(--out) backwards;animation-delay:calc(var(--i,0)*120ms + 320ms)}
 .s-green{background:var(--ok)} .s-amber{background:var(--warn)} .s-red{background:var(--bad)} .s-critical{background:var(--crit)} .s-grey{background:var(--nil)}
@@ -19,45 +20,83 @@
 .keys .tier{padding:6px 14px;font-size:14px}
 .k-green{--mk:var(--ok)} .k-amber{--mk:var(--warn)} .k-red{--mk:var(--bad)} .k-critical{--mk:var(--crit)} .k-grey{--mk:var(--nil)}
 .srow{margin-top:22px;font-size:14.5px;color:var(--text-3)}
-.srow em{font-style:normal;color:var(--text-2)}
-.alert{margin-bottom:24px;padding:24px 28px;border-radius:20px;background:rgba(240,86,75,.1);border:1px solid rgba(240,86,75,.5);
-  animation:riseIn .9s var(--out) backwards}
-.alert h2{margin-bottom:6px;font-size:22px;color:var(--crit)}
-.alert p{font-size:16px;color:var(--text-2)}
-.rsec{position:relative;padding:34px 0 26px}
+.srow em{font-style:normal;color:var(--text-2);overflow-wrap:anywhere}
+.bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.hinote{margin-top:16px;max-width:70ch;font-size:15px;color:var(--text-2)}
 .ph{display:inline-flex;align-items:center;gap:14px;margin-bottom:22px;padding:10px 22px 10px 10px;border-radius:20px}
 .ph-ico{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:rgba(236,194,70,.12);color:var(--yellow)}
 .ph-ico svg{width:21px;height:21px}
 .ph h2{font-size:22px}
 .ph .n{font-size:15px;color:var(--text-3)}
-.fgrid{display:grid;grid-template-columns:1fr;gap:22px;align-items:start}
-@media (min-width:1060px){.fgrid{grid-template-columns:1fr 1fr}}
-.endnotes{display:grid;gap:22px;padding:30px 0 96px}
-.note-card{padding:28px 30px}
-.note-card h2{margin-bottom:10px;font-size:24px}
-.note-card p{font-size:16px;color:var(--text-2);line-height:1.68}
-.lead-in{max-width:62ch;margin-bottom:16px;font-size:15px;color:var(--text-3)}
-.tbl{width:100%;border-collapse:collapse;font-size:15px}
-.tbl th{padding:0 14px 10px 0;text-align:left;font-size:14px;font-weight:500;color:var(--yellow)}
-.tbl td{padding:12px 14px 12px 0;border-top:1px solid var(--hair);color:var(--text-2);vertical-align:top}
-.tbl td:first-child{color:var(--text)}
+.story{display:grid;gap:22px}
+@media (min-width:1060px){.story.two{grid-template-columns:1fr 1fr}}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 0;padding:0;list-style:none}
+.chips a{display:block;padding:6px 13px;border-radius:50px;border:1px solid var(--hair);background:rgba(255,255,255,.055);font-size:14px;color:var(--text-2);text-decoration:none}
+.chips a:hover{border-color:var(--yellow);color:var(--text)}
+.dl{display:grid;gap:0}
+.dl>div{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.7fr) minmax(0,2fr);gap:6px 24px;padding:18px 0;border-top:1px solid var(--hair)}
+.dl>div:first-child{border-top:0;padding-top:4px}
+.dl b{font-weight:500;font-size:17px}
+.dl .num{font-size:22px;font-weight:500;font-variant-numeric:tabular-nums}
+.dl .num small{font-size:13.5px;font-weight:400;color:var(--text-3)}
+.dl p{font-size:15px!important}
+.dl .how{display:block;margin-top:4px;font-size:13.5px;color:var(--text-3)}
+.ask{margin:0;padding:0;list-style:none;display:grid;gap:14px}
+.ask li{display:grid;gap:2px;font-size:17px}
+.ask small{font-size:13.5px;color:var(--text-3)}
+.cols{display:grid;gap:22px;align-items:start}
+@media (min-width:1060px){.cols{grid-template-columns:1fr 1fr}}
+.take .row{margin-top:18px}
+.save{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:18px}
+.save .field{flex:1 1 200px}
+.status{min-height:1.6em;margin-top:12px;font-size:15px;color:var(--text-2)}
+.endnotes{display:grid;gap:22px;padding-bottom:96px}
+.only-flagged .f.green,.only-flagged .f.grey,.only-flagged .rsec.quiet{display:none}
+@media (max-width:760px){.dl>div{grid-template-columns:1fr}}
 @keyframes segIn{from{width:0}}
+/* On paper: one compact sheet for the doctor, not the web page. */
+.paper{display:none}
+@media print{
+  #rep{display:none!important}
+  .paper{display:block;color:#000;font-size:11px;line-height:1.45}
+  .paper h1{font-size:19px;margin:0 0 2px;color:#000!important}
+  .paper h2{font-size:13px;margin:14px 0 4px;color:#000!important;break-after:avoid}
+  .paper p,.paper li{margin:0 0 3px;color:#000}
+  .paper ul{margin:0;padding-left:16px}
+  .paper .now{margin:10px 0;padding:8px 10px;border:2px solid #000;font-weight:600}
+  .paper table{width:100%;border-collapse:collapse;margin-top:6px}
+  .paper th{text-align:left;font-weight:600;border-bottom:1.5px solid #000;padding:3px 10px 3px 0}
+  .paper td{border-bottom:.5px solid #bbb;padding:3px 10px 3px 0;vertical-align:top}
+  .paper tr{break-inside:avoid}
+  .paper .flag td{font-weight:600}
+  .paper .grp td{padding-top:9px;border-bottom:.5px solid #000;font-weight:400;font-style:italic}
+  .paper small{font-size:10px;color:#333}
+}
 </style>
 {% endblock %}
 
 {% block content %}
+<div id="rep" data-lang="en">
 <section class="rhero">
   <div class="wrap">
     {% if ex.urgent %}
     <div class="alert" role="alert">
       <h2>This needs attention today</h2>
       <p>{{ ex.urgent }}</p>
+      <p class="hi" lang="hi">{{ hi.URGENT }}</p>
+    </div>
+    {% endif %}
+    {% if report.patient.is_minor %}
+    <div class="alert calm" role="note">
+      <h2>This report is for a child or teenager</h2>
+      <p>{{ MINOR_NOTICE }}</p>
     </div>
     {% endif %}
 
     <div class="sumpanel glass leaf reveal up">
       <p class="kicker">{% if is_sample %}Sample report, run through the real pipeline{% else %}Your report{% endif %}</p>
-      <h1>{{ ex.headline }}</h1>
+      <h1 class="en">{{ ex.headline }}</h1>
+      <h1 class="hi" lang="hi">{{ ex.headline_hi }}</h1>
 
       {% if total %}
       {# The bar repeats the list below it in picture form, so it is hidden from
@@ -65,7 +104,7 @@
       <div class="sum-bar" aria-hidden="true">
         {%- for cls, n in [('critical', c.critical), ('red', c.out_of_range), ('amber', c.borderline),
                            ('green', c.in_range), ('grey', c.unknown)] -%}
-          {%- if n %}<span class="s-{{ cls }}" style="--i:{{ loop.index0 }};width:{{ (n * 100 / total)|round(2) }}%"></span>{% endif -%}
+          {%- if n %}<span class="s-{{ cls }}" style="--i:{{ loop.index0 }};width:{{ (n * 99 / total)|round(2) }}%"></span>{% endif -%}
         {%- endfor -%}
       </div>
       <ul class="keys">
@@ -77,22 +116,61 @@
       </ul>
       {% endif %}
 
-      <p class="srow">Read from <em>{{ report.source }}</em>. {{ report.rows_read }} rows found, {{ total }} explained.</p>
-      <div class="ctas no-print">
-        <a class="pill" href="/#upload">Upload a report</a>
-        <button class="pill pill-o" type="button" data-print>Print this page<small>to take to your doctor</small></button>
+      <div class="bar no-print">
+        <button class="btn" type="button" id="lang" aria-pressed="false" lang="hi">हिंदी में पढ़ें</button>
+        {% if flagged and flagged < total %}<button class="btn" type="button" id="only" aria-pressed="false">Only what is flagged</button>{% endif %}
+        <button class="btn" type="button" id="say" aria-pressed="false" hidden>Read aloud</button>
+        <button class="btn" type="button" data-print>Print</button>
+        <a class="btn" href="#take">Save or export</a>
       </div>
+      <p class="hinote hi" lang="hi">{{ hi.REVIEW_NOTE }} इस पेज के कुछ हिस्से अभी सिर्फ़ अंग्रेज़ी में हैं।</p>
+
+      <p class="srow">Read from <em>{{ report.source }}</em>{% if report.patient.date %}, dated {{ report.patient.date.strftime('%d %B %Y').lstrip('0') }}{% endif %}. {{ report.rows_read }} {{ 'row' if report.rows_read == 1 else 'rows' }} found, {{ total }} explained.
+        {%- if report.truncated %} The file is very long, so only its first pages were read.{% endif %}</p>
     </div>
   </div>
 </section>
 
-{% for panel, items in report.grouped_items %}
+{% if report.failed_checks %}
 <section class="rsec">
+  <div class="wrap">
+    <div class="alert calm" role="note">
+      <h2>Some of these numbers do not agree with each other</h2>
+      <p>A digit may have been misprinted by the lab or misread here. Compare these with the paper before relying on them.</p>
+      {% for k in report.failed_checks %}<p style="margin-top:12px"><b>{{ k.name }}.</b> {{ k.rule }}. {{ k.detail }}</p>{% endfor %}
+      <form class="row no-print" method="post" action="/edit" style="margin-top:18px"><input type="hidden" name="record" value="{{ record }}"><button class="btn">Correct a value</button></form>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% if report.patterns %}
+<section class="rsec">
+  <div class="wrap">
+    <h2>Read these together</h2>
+    <p class="lead-in">Several flags can be one story. Doctors look at these side by side, not one at a time.</p>
+    <div class="story{% if report.patterns|length > 1 %} two{% endif %}">
+      {% for p in report.patterns %}
+      <div class="note-card card reveal" style="--i:{{ loop.index0 % 2 }}">
+        <h3>{{ p.title }}</h3>
+        <p>{{ p.text }}</p>
+        <ul class="chips">{% for code in p.codes %}{% for f in report.findings if f.code == code %}<li><a href="#r-{{ code }}">{{ f.display }} {{ shown(f.value) }}</a></li>{% endfor %}{% endfor %}</ul>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{% for panel, items in report.grouped_items %}
+{% set loud = items|selectattr('finding', 'in', report.flagged)|list|length %}
+<section class="rsec{% if not loud %} quiet{% endif %}">
   <div class="wrap">
     <div class="ph glass reveal up">
       <span class="ph-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6.5L4.8 18.2A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.8L14 9.5V3"/><path d="M7.5 15h9"/></svg></span>
-      <h2>{{ panel }}</h2>
-      <span class="n">{{ items|length }} {{ 'value' if items|length == 1 else 'values' }}</span>
+      <h2 class="en">{{ panel }}</h2>
+      <h2 class="hi" lang="hi">{{ hi.PANELS.get(panel, panel) }}</h2>
+      <span class="n">{{ items|length }}<span class="en"> {{ 'value' if items|length == 1 else 'values' }}</span></span>
     </div>
     <div class="fgrid">
       {% for item in items %}{{ finding_card(item, loop.index0 % 2) }}{% endfor %}
@@ -101,27 +179,233 @@
 </section>
 {% endfor %}
 
+{% if report.derived or report.wants_age_and_sex %}
+<section class="rsec">
+  <div class="wrap">
+    <h2>Worked out from your results</h2>
+    <p class="lead-in">Your lab did not print these. They are calculated from numbers it did print, with the formula shown so anyone can check it.</p>
+    {% if report.derived %}
+    <div class="note-card card reveal"><div class="dl">
+      {% for d in report.derived %}
+      <div><b>{{ d.name }}</b><span class="num">{{ d.value }} <small>{{ d.unit }}</small></span><p>{{ d.note }}<span class="how">{{ d.formula }}</span></p></div>
+      {% endfor %}
+    </div></div>
+    {% endif %}
+    {% if report.wants_age_and_sex %}
+    <div class="note-card card reveal no-print" style="margin-top:22px">
+      <h3>Kidney filtration is missing one thing</h3>
+      <p>Creatinine can be turned into an estimate of how much your kidneys filter, but the formula needs an age and a sex, and we could not read both on your report.</p>
+      <form class="row" method="post" action="/edit" style="margin-top:16px"><input type="hidden" name="record" value="{{ record }}"><button class="btn">Add age and sex</button></form>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+<section class="rsec">
+  <div class="wrap cols">
+    {% if report.questions %}
+    <div class="note-card card reveal">
+      <h2>Questions for your doctor</h2>
+      <ul class="ask" style="margin-top:18px">{% for q in report.questions %}<li>{{ q.text }}<small>{{ q.about }}</small></li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <div class="note-card card reveal take no-print" id="take">
+      <h2>Keep it, or take it with you</h2>
+      {% if not is_sample %}
+      <p>Saving keeps the numbers in this browser, not on our side, so you can compare them with your next report. Anyone else who uses this browser can open them.</p>
+      <div class="save" id="save">
+        <label class="field">Whose report is this?<input class="in" id="who" list="people" maxlength="40" value="Me" autocomplete="off"></label>
+        <datalist id="people"></datalist>
+        <button class="pill" type="button" id="keep">Save in this browser</button>
+      </div>
+      <p class="status" id="kept" role="status"></p>
+      {% else %}
+      <p>With your own report you could save it in this browser and compare it with the next one. <a class="link" href="/sample/trends">See the sample compared over a year</a>.</p>
+      {% endif %}
+      <form class="row" method="post">
+        <input type="hidden" name="record" id="record" value="{{ record }}">
+        <button class="btn" formaction="/export/csv">Spreadsheet (CSV)</button>
+        <button class="btn" formaction="/export/fhir">Hospital file (FHIR)</button>
+        <button class="btn" type="button" id="copy">Copy as text</button>
+        <button class="btn" formaction="/edit">Correct a value</button>
+      </form>
+      <p class="status" id="copied" role="status"></p>
+      <textarea id="summary" hidden>{{ summary }}</textarea>
+    </div>
+  </div>
+</section>
+
 <section class="rsec">
   <div class="wrap endnotes">
     {% if ex.unexplained %}
     <div class="note-card card reveal">
       <h2>Rows we did not explain</h2>
-      <p class="lead-in">These were on your report but fall outside what this tool covers. Nothing is dropped silently, so each one is listed with the reason.</p>
-      <table class="tbl">
+      <p class="lead-in">These were on your report but could not be judged. Nothing is dropped silently, so each one is listed with the reason.</p>
+      <div class="tblw"><table class="tbl">
         <thead><tr><th>Row</th><th>Why</th></tr></thead>
         <tbody>
           {% for label, why in ex.unexplained %}<tr><td>{{ label }}</td><td>{{ why }}</td></tr>{% endfor %}
         </tbody>
-      </table>
+      </table></div>
+    </div>
+    {% endif %}
+    {% if report.unread %}
+    <div class="note-card card reveal">
+      <h2>Lines we could not read</h2>
+      <p class="lead-in">Each of these names a test we know, but the numbers on the line could not be told apart. You can type them in with the Correct a value button.</p>
+      {% for line in report.unread %}<p><code style="font:400 14px/1.6 var(--mono)">{{ line }}</code></p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if report.chance %}
+    <div class="note-card card reveal">
+      <h2>A few flags are normal</h2>
+      <p>{{ report.chance }}</p>
+    </div>
+    {% endif %}
+    {% if report.checks and not report.failed_checks %}
+    <div class="note-card card reveal">
+      <h2>These numbers agree with each other</h2>
+      <p>{{ report.checks|length }} {{ 'relationship' if report.checks|length == 1 else 'relationships' }} between your results could be checked by arithmetic, and {{ 'it holds' if report.checks|length == 1 else 'all of them hold' }}: {{ report.checks|map(attribute='name')|join(', ')|lower }}. That makes a misread digit among them unlikely.</p>
     </div>
     {% endif %}
     <div class="note-card card reveal">
       <h2>What this page can and cannot tell you</h2>
       <p>{{ ex.disclaimer }}</p>
+      <p class="hi" lang="hi">{{ hi.DISCLAIMER }}</p>
     </div>
     {% if ex.notice %}
     <div class="note-card card reveal"><p>{{ ex.notice }}</p></div>
     {% endif %}
   </div>
 </section>
+</div>
+
+<section class="paper">
+  <h1>Blood test summary</h1>
+  <p>{{ report.source }}{% if report.patient.date %}, dated {{ report.patient.date.strftime('%d %B %Y').lstrip('0') }}{% endif %}{% if report.patient.age is not none %}. Age {{ num(report.patient.age|float) }}{% endif %}{% if report.patient.sex %}, {{ report.patient.sex }}{% endif %}. {{ ex.headline }}</p>
+  {% if ex.urgent %}<p class="now">{{ ex.urgent }}</p>{% endif %}
+  {% if report.patient.is_minor %}<p class="now">{{ MINOR_NOTICE }}</p>{% endif %}
+  {% if report.failed_checks %}<p class="now">Some numbers do not agree with each other: {{ report.failed_checks|map(attribute='name')|join(', ')|lower }}. Compare them with the original report.</p>{% endif %}
+  <table>
+    <thead><tr><th>Test</th><th>Result</th><th>Range</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for panel, items in report.grouped_items %}
+      <tr class="grp"><td colspan="4">{{ panel }}</td></tr>
+      {% for item in items %}{% set f = item.finding %}
+      <tr{% if f in report.flagged %} class="flag"{% endif %}><td>{{ f.display }}</td><td>{{ shown(f.value) }} {{ unit(f.unit) }}</td><td>{% if f.observation.ref %}{{ f.observation.ref.describe(unit(f.unit)) }}{% if f.observation.ref.source != RangeSource.REPORT %} (ours, none printed){% endif %}{% endif %}</td><td>{{ tier_label(f) }}{% if item.distance %}, {{ item.distance }}{% endif %}</td></tr>
+      {% endfor %}{% endfor %}
+      {% if report.derived %}<tr class="grp"><td colspan="4">Calculated here, not printed by the lab</td></tr>
+      {% for d in report.derived %}<tr><td>{{ d.name }}</td><td>{{ d.value }} {{ d.unit }}</td><td colspan="2">{{ d.formula }}</td></tr>{% endfor %}{% endif %}
+    </tbody>
+  </table>
+  {% if report.patterns %}<h2>Read together</h2><ul>{% for p in report.patterns %}<li><b>{{ p.title }}.</b> {{ p.text }}</li>{% endfor %}</ul>{% endif %}
+  {% if report.questions %}<h2>Questions to ask</h2><ul>{% for q in report.questions %}<li>{{ q.text }} <small>({{ q.about }})</small></li>{% endfor %}</ul>{% endif %}
+  {% if ex.unexplained %}<h2>On the report but not explained</h2><p>{% for label, why in ex.unexplained %}{{ label }} ({{ why }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  <p style="margin-top:12px"><small>{{ ex.disclaimer }}{% if ex.notice %} {{ ex.notice }}{% endif %} Made with Labby.</small></p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% include "_store.html" %}
+<script nonce="{{ request.state.nonce }}">
+(function () {
+  var rep = document.getElementById('rep'), $ = function (id) { return document.getElementById(id); };
+  function press(b, on) { b.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+
+  /* Language. Remembered, because a parent should not have to ask twice. */
+  var lang = $('lang');
+  function setLang(v) {
+    rep.dataset.lang = v;
+    press(lang, v === 'hi');
+    lang.textContent = v === 'hi' ? 'Read in English' : 'हिंदी में पढ़ें';
+    lang.lang = v === 'hi' ? 'en' : 'hi';
+    try { localStorage.setItem('labby-lang', v); } catch (e) {}
+    hush();
+    offerVoice();
+  }
+  lang.addEventListener('click', function () { setLang(rep.dataset.lang === 'hi' ? 'en' : 'hi'); });
+
+  var only = $('only');
+  if (only) only.addEventListener('click', function () {
+    var on = !rep.classList.contains('only-flagged');
+    rep.classList.toggle('only-flagged', on);
+    press(only, on);
+  });
+
+  /* Read aloud, using voices that live on this device. Some browsers also list
+     voices that send the text to a server; those are never used here. */
+  var say = $('say'), synth = window.speechSynthesis, speaking = false;
+  function voice() {
+    if (!synth) return null;
+    var want = rep.dataset.lang;
+    return synth.getVoices().filter(function (v) {
+      return v.localService && v.lang.toLowerCase().indexOf(want) === 0;
+    }).sort(function (a, b) { return (b.lang === 'en-IN') - (a.lang === 'en-IN'); })[0] || null;
+  }
+  function offerVoice() { say.hidden = !voice(); }
+  function hush() {
+    if (synth && speaking) synth.cancel();
+    speaking = false; press(say, false); say.textContent = 'Read aloud';
+  }
+  function script() {
+    var cls = '.' + rep.dataset.lang, out = [];
+    document.querySelectorAll('.alert p').forEach(function (p) { if (p.offsetParent) out.push(p.textContent); });
+    out.push(rep.querySelector('h1' + cls).textContent);
+    rep.querySelectorAll('.f.critical,.f.red,.f.amber').forEach(function (f) {
+      out.push(f.querySelector('.f-name' + cls).textContent + '. ' + f.querySelector('.f-body' + cls).textContent.trim());
+    });
+    return out;
+  }
+  say.addEventListener('click', function () {
+    if (speaking) return hush();
+    var v = voice(); if (!v) return;
+    speaking = true; press(say, true); say.textContent = 'Stop reading';
+    var parts = script();
+    parts.forEach(function (text, i) {
+      var u = new SpeechSynthesisUtterance(text);
+      u.voice = v; u.lang = v.lang; u.rate = .95;
+      if (i === parts.length - 1) u.onend = hush;
+      synth.speak(u);
+    });
+  });
+  if (synth) { synth.addEventListener && synth.addEventListener('voiceschanged', offerVoice); window.addEventListener('pagehide', hush); }
+
+  var saved = null;
+  try { saved = localStorage.getItem('labby-lang'); } catch (e) {}
+  setLang(saved === 'hi' ? 'hi' : 'en');
+
+  $('copy').addEventListener('click', function () {
+    var text = $('summary').value;
+    function done(ok) { $('copied').textContent = ok ? 'Copied. Paste it into a message or an email.' : 'Your browser did not allow copying. Use Print instead.'; }
+    if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  });
+
+  /* Keep it: only when asked, and only here. */
+  var keep = $('keep');
+  if (keep) {
+    Labby.all().then(function (rows) {
+      var names = {};
+      rows.forEach(function (r) { names[r.person] = 1; });
+      Object.keys(names).forEach(function (n) {
+        var o = document.createElement('option'); o.value = n; $('people').appendChild(o);
+      });
+    }).catch(function () {});
+    keep.addEventListener('click', function () {
+      keep.disabled = true;
+      Labby.add($('who').value, JSON.parse($('record').value), { flagged: {{ flagged }}, total: {{ total }} }).then(function (result) {
+        $('kept').textContent = result === 'same' ? 'This report was already saved. ' : 'Saved. ';
+        var a = document.createElement('a');
+        a.className = 'link'; a.href = '/history'; a.textContent = 'Open my reports';
+        $('kept').appendChild(a);
+        keep.disabled = false;
+      }).catch(function () {
+        $('kept').textContent = 'This browser would not let us save. Private windows often refuse.';
+        keep.disabled = false;
+      });
+    });
+  }
+})();
+</script>
 {% endblock %}

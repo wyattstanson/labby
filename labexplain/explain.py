@@ -26,15 +26,26 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol, Sequence
 
+from . import hindi
 from .copy import for_code
-from .verify import check as _verify
-from .models import Finding, RawResult, Tier
+from .models import Finding, RangeSource, RawResult, Tier
+from .nuance import distance_words, repeat_could_differ
 from .parameters import CLINICAL_REVIEW_PENDING
+from .verify import InventedNumber
+from .verify import check as _verify
 
 URGENT_BANNER = (
     "One of these results is in the range laboratories treat as critical. "
     "This is not something to read about and act on later: contact a doctor "
     "or go to a hospital today, and take this report with you."
+)
+
+MINOR_NOTICE = (
+    "This report belongs to someone under eighteen. Children's normal values "
+    "change with age and the limits used here are for adults, so nothing below "
+    "is marked high or low. Show the report to a doctor who treats children. If "
+    "your child is unwell, or the lab has marked a result as critical, do that "
+    "today."
 )
 
 DISCLAIMER = (
@@ -49,12 +60,25 @@ PRE_RELEASE = (
     "reviewed by a clinician."
 )
 
+_ACTIONABLE = (Tier.BORDERLINE, Tier.OUT_OF_RANGE)
+
 
 @dataclass(frozen=True)
 class ExplainedFinding:
     finding: Finding
     text: str
     lifestyle: str | None = None
+    #: What can move this number without anything being wrong.
+    skew: str | None = None
+    #: A question for the doctor.
+    ask: str | None = None
+    #: "just below the limit", in English and Hindi.
+    distance: str | None = None
+    distance_hi: str | None = None
+    #: A repeat could fall on the other side of the limit by chance alone.
+    near_limit: bool = False
+    text_hi: str | None = None
+    lifestyle_hi: str | None = None
 
 
 @dataclass(frozen=True)
@@ -65,6 +89,7 @@ class Explanation:
     unexplained: list[tuple[str, str]]
     disclaimer: str = DISCLAIMER
     notice: str | None = PRE_RELEASE if CLINICAL_REVIEW_PENDING else None
+    headline_hi: str = ""
 
 
 class Explainer(Protocol):
@@ -82,6 +107,7 @@ class TemplateExplainer:
         critical = [f for f in findings if f.is_critical]
         return Explanation(
             headline=self._headline(findings),
+            headline_hi=hindi.headline(list(findings)),
             urgent=URGENT_BANNER if critical else None,
             items=items,
             unexplained=[(raw.label, why) for raw, why in skipped],
@@ -89,42 +115,79 @@ class TemplateExplainer:
 
     def explain_one(self, finding: Finding) -> ExplainedFinding:
         copy = for_code(finding.code)
+        hi = hindi.HINDI.get(finding.code)
+        judged = finding.tier not in (Tier.IN_RANGE, Tier.UNKNOWN)
         parts: list[str] = []
 
         if copy is not None:
             parts.append(f"{finding.display} measures {copy.measures}.")
         parts.append(_sentence(finding.reason))
-
-        if copy is not None and finding.tier is not Tier.IN_RANGE:
+        if copy is not None and judged:
             detail = copy.high if finding.direction == "high" else copy.low
             if detail:
                 parts.append(_sentence(detail))
 
-        text = _verify(" ".join(parts), finding)
-
         # Lifestyle lines are for results worth acting on calmly. Never for a
         # critical value, and pointless for one already in range.
-        lifestyle = None
-        if (copy is not None and copy.lifestyle
-                and finding.tier in (Tier.BORDERLINE, Tier.OUT_OF_RANGE)):
-            lifestyle = _verify(copy.lifestyle, finding)
+        actionable = finding.tier in _ACTIONABLE
+        ask = None
+        if copy is not None and actionable:
+            ask = copy.ask_high if finding.direction == "high" else copy.ask_low
 
-        return ExplainedFinding(finding=finding, text=text, lifestyle=lifestyle)
+        return ExplainedFinding(
+            finding=finding,
+            text=_safe(" ".join(parts), finding),
+            lifestyle=(_verify(copy.lifestyle, finding)
+                       if copy and copy.lifestyle and actionable else None),
+            skew=_verify(copy.skew, finding) if copy and copy.skew and actionable else None,
+            ask=ask,
+            distance=distance_words(finding),
+            distance_hi=distance_words(finding, "hi"),
+            near_limit=repeat_could_differ(finding),
+            text_hi=_safe(hindi.explain(finding), finding),
+            lifestyle_hi=hi.lifestyle if hi and actionable else None,
+        )
 
     def _headline(self, findings: Sequence[Finding]) -> str:
         if not findings:
             return "We could not read any results from this report."
-        flagged = [f for f in findings
-                   if f.tier in (Tier.BORDERLINE, Tier.OUT_OF_RANGE,
-                                 Tier.CRITICAL)]
+        flagged = [f for f in findings if f.tier in (*_ACTIONABLE, Tier.CRITICAL)]
+        unknown = sum(f.tier is Tier.UNKNOWN for f in findings)
         total = len(findings)
         if not flagged:
+            if unknown == total:
+                return f"We read {total} values and could not judge any of them."
+            if unknown:
+                return (f"{total - unknown} of {total} values sit inside their "
+                        f"range. The rest could not be judged.")
             return (f"All {total} values we could read sit inside the range "
                     f"printed on your report.")
         names = ", ".join(f.display for f in flagged[:3])
         more = f" and {len(flagged) - 3} more" if len(flagged) > 3 else ""
-        return (f"{len(flagged)} of {total} values sit outside the range "
-                f"printed on your report: {names}{more}.")
+        one = len(flagged) == 1
+        where = (f"{'sits' if one else 'sit'} outside the range printed on your report"
+                 if all(_outside_printed(f) for f in flagged)
+                 else f"{'is' if one else 'are'} worth a closer look")
+        return f"{len(flagged)} of {total} values {where}: {names}{more}."
+
+
+def _outside_printed(finding: Finding) -> bool:
+    ref = finding.observation.ref
+    return (ref is not None and ref.source is RangeSource.REPORT
+            and not ref.contains(finding.value))
+
+
+def _safe(text: str, finding: Finding) -> str:
+    """Verify, and fall back to the bare fact instead of failing the page.
+
+    `finding.reason` comes from the classifier, so it is always sayable. It can
+    still trip the check when a lab prints something odd inside it, and one odd
+    row must not cost the reader the rest of their report.
+    """
+    try:
+        return _verify(text, finding)
+    except InventedNumber:
+        return _sentence(finding.reason)
 
 
 def _sentence(text: str) -> str:

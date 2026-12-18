@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}My reports{% endblock %}
+
+{% block head %}
+<style>
+.rhero{padding-bottom:20px}
+.person{margin-bottom:22px;padding:26px 28px}
+.person-h{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px}
+.person-h h2{margin-right:auto;font-size:24px}
+.rep{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px 18px;padding:14px 0;border-top:1px solid var(--hair)}
+.rep input{width:20px;height:20px;accent-color:var(--yellow)}
+.rep label{display:contents;cursor:pointer}
+.rep .t{display:grid;gap:1px}
+.rep .t b{font-weight:500}
+.rep .t span{font-size:14px;color:var(--text-3);overflow-wrap:anywhere}
+.rep .btn{min-height:42px;padding:0 16px;font-size:14.5px}
+.empty{padding:44px 34px;text-align:center}
+.empty h2{font-size:26px;margin-bottom:10px}
+.empty p{max-width:52ch;margin:0 auto;color:var(--text-2)}
+.tools{margin:34px 0 90px}
+@media (max-width:620px){.rep{grid-template-columns:auto minmax(0,1fr)}.rep .btn{grid-row:2}.rep .btn.o{grid-column:1/3;justify-self:start;margin-left:38px}.rep .btn.d{grid-column:2;justify-self:end}}
+</style>
+{% endblock %}
+
+{% block content %}
+<section class="rhero">
+  <div class="wrap">
+    <div class="phead">
+      <h1>My reports</h1>
+      <p>Everything on this page is stored in this browser and nowhere else. We cannot see it, and clearing your browsing data deletes it.</p>
+    </div>
+  </div>
+</section>
+<section class="rsec">
+  <div class="wrap">
+    <div id="list" aria-live="polite"></div>
+    <div class="empty card" id="empty" hidden>
+      <h2>No reports saved yet</h2>
+      <p>Open a report and choose Save in this browser. With two saved, every test they share becomes a chart.</p>
+      <div class="ctas center">
+        <a class="pill" href="/#upload">Upload a report</a>
+        <a class="pill pill-o" href="/sample/trends">See a sample<small>one year, three reports</small></a>
+      </div>
+    </div>
+    <div class="tools">
+      <div class="row">
+        <button class="btn" type="button" id="backup" hidden>Download a backup</button>
+        <label class="btn" for="restore" tabindex="-1">Restore a backup</label>
+        <input class="sr-only" type="file" id="restore" accept="application/json,.json">
+        <button class="btn" type="button" id="wipe" hidden>Delete everything</button>
+      </div>
+      <p class="lead-in" id="status" role="status" style="margin-top:14px"></p>
+    </div>
+    <noscript><div class="empty card"><h2>This page needs JavaScript</h2><p>Saved reports live in your browser, and a script is the only way to read them from there.</p></div></noscript>
+    <form id="go" method="post" hidden><input type="hidden" name="record"><input type="hidden" name="records"></form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% include "_store.html" %}
+<script nonce="{{ request.state.nonce }}">
+(function () {
+  var $ = function (id) { return document.getElementById(id); }, rows = [];
+  // Every string below came out of somebody's PDF, so it is only ever set as
+  // text, never as markup.
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function day(iso) {
+    return new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function button(text, cls, click) {
+    var b = el('button', 'btn ' + (cls || ''), text); b.type = 'button'; b.addEventListener('click', click); return b;
+  }
+  function post(url, field, data) {
+    var f = $('go'); f.action = url;
+    f.elements.record.disabled = field !== 'record'; f.elements.records.disabled = field !== 'records';
+    f.elements[field].value = JSON.stringify(data);
+    f.submit();
+  }
+
+  function draw() {
+    var list = $('list'); list.textContent = '';
+    var people = {};
+    rows.forEach(function (r) { (people[r.person] = people[r.person] || []).push(r); });
+    Object.keys(people).sort().forEach(function (name) {
+      var mine = people[name].sort(function (a, b) { return (b.record.date || b.saved) < (a.record.date || a.saved) ? -1 : 1; });
+      var box = el('div', 'person card'), head = el('div', 'person-h');
+      head.appendChild(el('h2', '', name));
+      var compare = button('Compare', '', function () {
+        post('/trends', 'records', mine.filter(function (r) { return box.querySelector('[value="' + r.id + '"]').checked; }).map(function (r) { return r.record; }));
+      });
+      head.appendChild(compare); box.appendChild(head);
+      function count() {
+        var n = box.querySelectorAll('input:checked').length;
+        compare.disabled = n < 2 || n > 12;
+        compare.hidden = mine.length < 2;
+        compare.textContent = n > 12 ? 'Choose at most 12' : 'Compare ' + n + ' reports';
+      }
+      mine.forEach(function (r, i) {
+        var row = el('div', 'rep'), box1 = el('input');
+        box1.type = 'checkbox'; box1.value = r.id; box1.id = 'c' + r.id; box1.checked = i < 12;
+        box1.addEventListener('change', count);
+        var text = el('label', ''); text.htmlFor = box1.id;
+        var t = el('span', 't');
+        t.appendChild(el('b', '', r.record.date ? day(r.record.date) : 'No date, saved ' + day(r.saved)));
+        t.appendChild(el('span', '', r.record.source + ', ' + r.total + ' results, ' + r.flagged + ' flagged'));
+        text.appendChild(t);
+        row.appendChild(box1); row.appendChild(text);
+        row.appendChild(button('Open', 'o', function () { post('/report', 'record', r.record); }));
+        row.appendChild(button('Delete', 'd', function () {
+          if (window.confirm('Delete this report from this browser? This cannot be undone.')) Labby.remove(r.id).then(load);
+        }));
+        box.appendChild(row);
+      });
+      list.appendChild(box); count();
+    });
+    $('empty').hidden = rows.length > 0;
+    $('backup').hidden = $('wipe').hidden = rows.length === 0;
+  }
+  function load() {
+    return Labby.all().then(function (r) { rows = r || []; draw(); }, function () {
+      rows = []; draw();
+      $('status').textContent = 'This browser does not let pages store anything. Private windows often refuse.';
+    });
+  }
+
+  $('wipe').addEventListener('click', function () {
+    if (window.confirm('Delete all ' + rows.length + ' saved reports from this browser? This cannot be undone.'))
+      Labby.clear().then(load).then(function () { $('status').textContent = 'Everything was deleted.'; });
+  });
+  $('backup').addEventListener('click', function () {
+    var data = rows.map(function (r) { return { person: r.person, record: r.record, flagged: r.flagged, total: r.total }; });
+    var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ labby: 1, reports: data })], { type: 'application/json' }));
+    a.download = 'labby-backup.json'; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+    $('status').textContent = 'The backup holds your results in plain text. Keep it somewhere private.';
+  });
+  $('restore').addEventListener('change', function () {
+    var f = this.files[0], input = this; if (!f) return;
+    f.text().then(function (text) {
+      var data = JSON.parse(text);
+      if (data.labby !== 1 || !Array.isArray(data.reports)) throw new Error('not ours');
+      var good = data.reports.filter(function (r) { return r && r.record && Array.isArray(r.record.rows); });
+      return good.reduce(function (chain, r) {
+        return chain.then(function (n) {
+          return Labby.add(String(r.person), r.record, { flagged: Number(r.flagged) || 0, total: Number(r.total) || 0 })
+            .then(function (x) { return n + (x === 'same' ? 0 : 1); });
+        });
+      }, Promise.resolve(0));
+    }).then(function (n) {
+      return load().then(function () { $('status').textContent = n + (n === 1 ? ' report was' : ' reports were') + ' added.'; });
+    }).catch(function () { $('status').textContent = 'That file is not a Labby backup.'; })
+      .then(function () { input.value = ''; });
+  });
+  load();
+})();
+</script>
+{% endblock %}

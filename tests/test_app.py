@@ -186,7 +186,7 @@ class TestSample:
     def test_sample_shows_what_it_could_not_explain(self, client):
         r = client.get("/sample")
         assert "Rows we did not explain" in r.text
-        assert "Vitamin B12" in r.text
+        assert "Reticulocyte Hb Equivalent" in r.text
 
     def test_sample_has_no_urgent_banner(self, client):
         assert 'role="alert"' not in client.get("/sample").text

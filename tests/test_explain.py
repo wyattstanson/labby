@@ -8,7 +8,7 @@ from labexplain.explain import URGENT_BANNER, TemplateExplainer
 from labexplain.models import (Observation, RangeSource, RawResult, RefRange,
                                Tier)
 from labexplain.parameters import lookup
-from labexplain.verify import (InventedNumber, allowed_numbers, check,
+from labexplain.verify import (_NUMBER, InventedNumber, allowed_numbers, check,
                                find_invented_numbers)
 
 
@@ -24,23 +24,23 @@ def finding(label, value, low=None, high=None):
 
 
 class TestCopyTable:
-    def test_no_copy_contains_a_digit(self):
+    def test_no_copy_contains_a_number(self):
         """The number-validator only means something if the copy is digit-free.
 
-        Any number the reader sees must have come off their own report.
+        Any number the reader sees must have come off their own report. The
+        "1" in HbA1c is part of a name, and the validator treats it as one.
         """
         offenders = []
         for code, c in COPY.items():
-            for field in (c.measures, c.high, c.low, c.lifestyle):
-                if field and re.search(r"\d", field):
+            for field in c.texts:
+                if field and _NUMBER.search(field):
                     offenders.append((code, field))
         assert offenders == []
 
     def test_no_copy_makes_a_diagnosis(self):
         banned = re.compile(r"\byou (?:have|are suffering|are diabetic)\b", re.I)
         offenders = [code for code, c in COPY.items()
-                     for f in (c.measures, c.high, c.low, c.lifestyle)
-                     if f and banned.search(f)]
+                     for f in c.texts if banned.search(f)]
         assert offenders == []
 
 

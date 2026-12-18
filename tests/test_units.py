@@ -16,8 +16,11 @@ class TestNormalise:
         assert normalise("10⁶/uL") == "10^6/ul"
 
     def test_indian_cell_count_spellings(self):
-        assert normalise("/cumm") == "10^3/ul"
-        assert normalise("cells/cu.mm") is None or normalise("/cu.mm") == "10^3/ul"
+        # This test used to assert that "/cumm" meant thousands. It does not,
+        # and that assertion is why the mistake survived a green suite.
+        assert normalise("/cumm") == normalise("cells/cu.mm") == "/ul"
+        assert normalise("thousand/cumm") == "10^3/ul"
+        assert normalise("lakhs/cumm") == "10^5/ul"
         assert normalise("mill/cumm") == "10^6/ul"
 
     def test_si_count_units_are_numerically_equal(self):
@@ -81,5 +84,5 @@ class TestLookup:
         assert lookup("  Platelet Count : ").code == "platelets"
 
     def test_unknown_label_is_none_not_a_wrong_guess(self):
-        assert lookup("Vitamin B12") is None
+        assert lookup("Homocysteine") is None
         assert lookup("") is None

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% from "_chart.html" import trend_card %}
+{% block title %}Your results over time{% endblock %}
+
+{% block head %}
+<style>
+.reps{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
+.group{margin-bottom:44px}
+.group>h2{margin-bottom:8px;font-size:clamp(24px,2.4vw,30px)}
+</style>
+{% endblock %}
+
+{% block content %}
+{% set r = trends.reports %}
+{% set urgent = trends.critical %}
+<section class="rhero">
+  <div class="wrap">
+    {% if urgent %}
+    <div class="alert" role="alert">
+      <h2>This needs attention today</h2>
+      <p>{{ urgent|join(', ') }}: the latest result is in the range laboratories treat as critical. Contact a doctor or go to a hospital today, and take the report with you.</p>
+    </div>
+    {% endif %}
+    <div class="phead">
+      <h1>{% if trends.moved %}{{ trends.moved|length }} of {{ trends.series|length }} tests really changed{% elif trends.series %}Nothing moved more than usual{% else %}These reports have no test in common{% endif %}</h1>
+      <p>{% if trends.series %}Every blood test moves a little by itself. Each change below is compared with how much that test normally varies in a healthy person before it is called a change.{% else %}A trend needs the same test on two reports. Open each one on its own instead.{% endif %}</p>
+    </div>
+    <div class="reps no-print">
+      {% for rec in records %}
+      <form method="post" action="/report"><input type="hidden" name="record" value="{{ rec }}"><button class="btn">{{ r[loop.index0].patient.date.strftime('%d %b %Y').lstrip('0') if r[loop.index0].patient.date else r[loop.index0].source }}</button></form>
+      {% endfor %}
+      <button class="btn" type="button" data-print>Print</button>
+      {% if not is_sample %}<button class="btn" type="button" id="keepall">Save all in this browser</button>{% endif %}
+    </div>
+    {% if not is_sample %}<p class="lead-in" id="kept" role="status" style="margin:14px 0 0"></p>{% endif %}
+    {% for w in trends.warnings %}<div class="alert calm" role="note" style="margin:24px 0 0"><p>{{ w }}</p></div>{% endfor %}
+  </div>
+</section>
+
+<section class="rsec">
+  <div class="wrap">
+    {% for verdict, title, about in [
+        ('more', 'Changed more than usual', 'These moved further than the test does on its own. That can be good news, bad news or a different lab, so look at which side of the range it went to.'),
+        ('normal', 'Within ordinary variation', 'A repeat next week could undo any of these.'),
+        ('unknown', 'No published variation', 'The numbers are shown, but we have nothing to compare the change with.')] %}
+    {% set group = trends.series|selectattr('verdict', 'equalto', verdict)|list %}
+    {% if group %}
+    <div class="group">
+      <h2>{{ title }}</h2>
+      <p class="lead-in">{{ about }}</p>
+      <div class="fgrid">{% for s in group %}{{ trend_card(s, loop.index0 % 2) }}{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% endfor %}
+    <div class="fgrid" style="padding-bottom:80px">
+      <div class="note-card card reveal"><h2>About these limits</h2><p>{{ different_labs }}</p><p>They describe healthy adults at 95 percent certainty. A long list of tests will still throw up a surprise now and then by chance.</p></div>
+      {% if trends.once %}<div class="note-card card reveal"><h2>Only on one report</h2><p>{{ trends.once|join(', ') }}.</p></div>{% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+{% if not is_sample %}
+{% include "_store.html" %}
+<script nonce="{{ request.state.nonce }}">
+(function () {
+  var b = document.getElementById('keepall'), kept = document.getElementById('kept');
+  var counts = [{% for x in r %}{ flagged: {{ x.flagged|length }}, total: {{ x.findings|length }} }{% if not loop.last %}, {% endif %}{% endfor %}];
+  b.addEventListener('click', function () {
+    var recs = Array.prototype.map.call(document.querySelectorAll('input[name=record]'), function (i) { return JSON.parse(i.value); });
+    var name = window.prompt('Whose reports are these?', 'Me');
+    if (name === null) return;
+    recs.reduce(function (chain, rec, i) {
+      return chain.then(function () { return Labby.add(name, rec, counts[i]); });
+    }, Promise.resolve()).then(function () {
+      kept.textContent = 'Saved. ';
+      var a = document.createElement('a'); a.href = '/history'; a.className = 'link'; a.textContent = 'Open my reports'; kept.appendChild(a);
+    }).catch(function () { kept.textContent = 'This browser would not let us save. Private windows often refuse.'; });
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}
