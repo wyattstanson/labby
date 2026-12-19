@@ -66,7 +66,7 @@
 <script nonce="{{ request.state.nonce }}">
 (function () {
   var b = document.getElementById('keepall'), kept = document.getElementById('kept');
-  var counts = [{% for x in r %}{ flagged: {{ x.flagged|length }}, total: {{ x.findings|length }} }{% if not loop.last %}, {% endif %}{% endfor %}];
+  var counts = [{% for x in trends.reports %}{ flagged: {{ x.flagged|length }}, total: {{ x.findings|length }} }{% if not loop.last %}, {% endif %}{% endfor %}];
   b.addEventListener('click', function () {
     var recs = Array.prototype.map.call(document.querySelectorAll('input[name=record]'), function (i) { return JSON.parse(i.value); });
     var name = window.prompt('Whose reports are these?', 'Me');

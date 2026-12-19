@@ -301,3 +301,11 @@ class TestReadingPage:
         r = client.get("/nope")
         assert r.status_code == 404 and "Nothing here" in r.text
         assert client.get("/tests/nope").status_code == 404
+
+
+def test_save_all_has_a_count_for_every_report(client):
+    """The counts sit in another template block, where a variable set in the
+    page body is not visible. They came out empty and every save failed."""
+    page = send(client, pdf(HB), pdf(HB)).text
+    counts = page.split("var counts = [", 1)[1].split("];", 1)[0]
+    assert counts.count("flagged:") == page.count('name="record"') == 2
