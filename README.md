@@ -42,7 +42,8 @@ page. What it changed:
   lifestyle tips beside it.
 - **Compares over time** using reference change values: how far a test has to
   move before the change is more than ordinary day-to-day variation.
-  Haemoglobin needs about 8 percent, triglycerides nearer 50.
+  Haemoglobin has to fall
+  by about 8 percent, triglycerides by about 46.
 - **Connects** results that belong together, such as low haemoglobin with small
   cells and low ferritin, and turns them into questions for a doctor.
 - **Cross-checks** arithmetic that must hold (MCV from haematocrit and red
