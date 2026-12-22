@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% set titles = {'locked': 'This report is locked', 'scan': 'This one is a picture', 'damaged': 'That file is incomplete',
-                 'missing': 'Nothing here', 'empty': 'Nothing to read yet'} %}
+                 'missing': 'Nothing here', 'empty': 'Nothing to read yet', 'gone': 'This page is not kept'} %}
 {% block title %}{{ titles.get(kind, 'Could not read that file') }}{% endblock %}
 {% block head %}
 <style>
@@ -31,6 +31,9 @@
       <div class="ctas"><a class="pill" href="/enter">Type the values in</a><a class="pill pill-o" href="/#upload">Upload another<small>a digital PDF</small></a></div>
       {% elif kind == 'empty' %}
       <div class="ctas"><a class="pill" href="/enter">Type the values in</a></div>
+      {% elif kind == 'gone' %}
+      <p class="msg">Upload the report again, or open it from My reports if you saved it in this browser.</p>
+      <div class="ctas"><a class="pill" href="/#upload">Upload a report</a><a class="pill pill-o" href="/history">My reports<small>saved in this browser</small></a></div>
       {% elif kind == 'record' %}
       <div class="ctas"><a class="pill" href="/history">My reports</a></div>
       {% else %}

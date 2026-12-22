@@ -302,6 +302,17 @@ class TestReadingPage:
         assert r.status_code == 404 and "Nothing here" in r.text
         assert client.get("/tests/nope").status_code == 404
 
+    def test_reopening_a_result_address_is_a_page(self, client):
+        """A result only exists as the answer to a form. Reloading it, or the
+        browser reopening the tab, sends a GET, which showed raw JSON."""
+        for path in ("/analyse", "/values", "/report", "/trends", "/edit", "/export/csv"):
+            r = client.get(path)
+            assert r.status_code == 405 and "This page is not kept" in r.text, path
+            assert 'href="/history"' in r.text and r.headers["allow"] == "POST"
+        r = client.get("/api/analyse")
+        assert r.status_code == 405 and r.json() == {"error": "Method Not Allowed"}
+        assert r.headers["allow"] == "POST"
+
 
 def test_save_all_has_a_count_for_every_report(client):
     """The counts sit in another template block, where a variable set in the

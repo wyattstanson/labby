@@ -402,6 +402,17 @@ async def bad_form(request: Request, exc: RequestValidationError):
 
 @app.exception_handler(StarletteHTTPException)
 async def http_error(request: Request, exc: StarletteHTTPException):
-    if exc.status_code == 404 and not request.url.path.startswith(("/api/", "/static/")):
+    page = not request.url.path.startswith(("/api/", "/static/"))
+    if exc.status_code == 404 and page:
         return _error(request, "There is no page at that address.", 404, kind="missing")
-    return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+    if exc.status_code == 405 and page:
+        # A result only exists as the answer to a form. Reloading it, or the
+        # browser reopening the tab, asks for the address again, and nothing
+        # was kept to show.
+        gone = _error(request, "Results are worked out when you upload a report and are not "
+                               "stored, so this address cannot be opened again.", 405,
+                      kind="gone")
+        gone.headers.update(exc.headers or {})
+        return gone
+    return JSONResponse({"error": exc.detail}, status_code=exc.status_code,
+                        headers=exc.headers)
