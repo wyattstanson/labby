@@ -148,4 +148,7 @@ def normalise(text: str | None) -> str | None:
     # tolerate a leading "x" on power-of-ten counts: x10^3/ul
     if s.startswith("x") and s[1:] in _SYNONYMS:
         return _SYNONYMS[s[1:]]
+    # OCR of a scan reads the capital I in "uIU/mL" as a small l
+    if "lu/" in s and s.replace("lu/", "iu/") in _SYNONYMS:
+        return _SYNONYMS[s.replace("lu/", "iu/")]
     return None

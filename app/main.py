@@ -13,13 +13,14 @@ blood results should not tell a third party that the request happened.
 """
 from __future__ import annotations
 
+import base64
 import io
 import json
 from collections import OrderedDict
 from datetime import date
 from functools import lru_cache, partial
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anyio
 import anyio.to_thread
@@ -29,6 +30,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.formparsers import MultiPartParser
 
 from app.records import (MAX_ROWS, BadRecord, Record, Row, parse_record,
@@ -41,13 +43,16 @@ from labexplain.copy import COPY
 from labexplain.display import gauge
 from labexplain.explain import MINOR_NOTICE, PRE_RELEASE
 from labexplain.export import to_csv, to_dict, to_fhir, to_text
-from labexplain.models import COLOUR, Finding, RangeSource, Tier, _num
+from labexplain.classify import classify
+from labexplain.extract import parse_number, parse_range, read_lines, to_observation
+from labexplain.models import COLOUR, Finding, RangeSource, RawResult, Tier, _num
 from labexplain.nuance import REPEAT_NOTE, REPEAT_NOTE_HI
 from labexplain.parameters import BY_CODE, SPECS
 from labexplain.pipeline import (DamagedPdf, PasswordNeeded, Report,
                                  UnreadableReport, analyse)
 from labexplain.reference import CVI, change_limits
 from labexplain.sample import sample_history, sample_report
+from labexplain.scan import MAX_SCAN_PAGES, Picture, clean, pictures
 from labexplain.trends import DIFFERENT_LABS, compare
 from labexplain.units import display as display_unit
 from labexplain.units import normalise as normalise_unit
@@ -198,6 +203,13 @@ class _Problem:
         self.message, self.status, self.kind = message, status, kind
 
 
+class _Scan:
+    """A picture of a report. The browser reads it; the server only drew it."""
+
+    def __init__(self, name: str, pages: list[Picture], total: int) -> None:
+        self.name, self.pages, self.total = name, pages, total
+
+
 @app.post("/analyse", response_class=HTMLResponse)
 async def analyse_upload(
     request: Request,
@@ -213,9 +225,11 @@ async def analyse_upload(
     years = _age(age) if len(report) == 1 else None
     done: list[Report] = []
     for upload in report:
-        result = await _read(upload, password, years, _sex(sex))
+        result = await _read(upload, password, years, _sex(sex), scans=len(report) == 1)
         if isinstance(result, _Problem):
             return _error(request, result.message, result.status, kind=result.kind)
+        if isinstance(result, _Scan):
+            return _scan_page(request, result, years, _sex(sex))
         done.append(result)
     return _report_page(request, done[0]) if len(done) == 1 else _trends_page(request, done)
 
@@ -230,13 +244,17 @@ async def analyse_api(
     """The same reading as the page, as JSON. Nothing is kept here either."""
     result = await _read(report, password, _age(age), _sex(sex))
     if isinstance(result, _Problem):
-        return JSONResponse({"error": result.kind, "message": result.message},
+        message = result.message
+        if result.kind == "scan":
+            message += " This API reads digital PDFs only. The website can read scans."
+        return JSONResponse({"error": result.kind, "message": message},
                             status_code=result.status)
+    assert isinstance(result, Report)
     return to_dict(result)
 
 
 async def _read(upload: UploadFile, password: str, age: float | None,
-                sex: str | None) -> Report | _Problem:
+                sex: str | None, scans: bool = False) -> Report | _Problem | _Scan:
     data = await upload.read(MAX_BYTES + 1)  # never hold more than the cap
     name = (upload.filename or "your report")[:160]
     problem = _reject(data)
@@ -252,7 +270,17 @@ async def _read(upload: UploadFile, password: str, age: float | None,
             return _Problem(f"That password did not open {name}.", 401, "locked")
         return _Problem(f"{name} is locked with a password.", 423, "locked")
     except UnreadableReport as exc:
-        return _Problem(str(exc), 415, "scan")
+        if not scans:
+            return _Problem(str(exc), 415, "scan")
+        try:
+            pages, total = await anyio.to_thread.run_sync(
+                partial(pictures, data, password or None), limiter=_PARSING)
+        except Exception:               # pdfium raises its own error types
+            pages, total = [], 0
+        if not pages:
+            return _Problem(f"{name} has no text in it, and its pages could not be turned "
+                            f"into pictures to read either.", 415)
+        return _Scan(name, pages, total)
     except DamagedPdf:
         return _Problem(f"{name} starts like a PDF but could not be opened. It may have "
                         f"been cut short while downloading, so try downloading it again.",
@@ -285,6 +313,78 @@ def _age(text: str) -> float | None:
 
 def _sex(text: str) -> str | None:
     return text if text in ("male", "female") else None
+
+
+def _scan_page(request: Request, scan: _Scan, age: float | None, sex: str | None
+               ) -> HTMLResponse:
+    return templates.TemplateResponse(request, "scan.html", {
+        "name": scan.name, "pages": scan.total, "age": _num(age) if age is not None else None,
+        "sex": sex, "specs": SPECS,
+        "units": {s.display: display_unit(s.unit) for s in SPECS},
+        "pictures": [{"width": p.width, "height": p.height,
+                      "src": "data:image/jpeg;base64," + base64.b64encode(p.jpeg).decode()}
+                     for p in scan.pages]})
+
+
+class ScanLine(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    page: int = Field(ge=1, le=MAX_SCAN_PAGES)
+    text: Annotated[str, StringConstraints(max_length=400)]
+
+
+class ScanLines(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    lines: list[ScanLine] = Field(max_length=3000)
+    sex: Literal["male", "female"] | None = None
+
+
+@app.post("/api/lines")
+def scan_lines(sent: ScanLines):
+    """Rows from lines the browser read off a scan, by the same rules as print.
+
+    Nothing is judged here. The rows go back to the page, the person checks
+    them against the picture, and only then are they sent to /values.
+    """
+    got = read_lines([(line.page, clean(line.text), (0.0, 0.0, 0.0, 0.0)) for line in sent.lines],
+                     sex=sent.sex)
+    return {
+        "rows": [{"label": r.label, "value": r.value_text, "unit": r.unit_text,
+                  "range": r.range_text, "page": r.page, "line": at, "doubt": _doubt(r)}
+                 for r, at in zip(got.rows[:MAX_ROWS], got.row_lines)],
+        "unread": [{"text": t, "line": at} for t, at in zip(got.unread[:60], got.unread_lines)],
+        "age": _num(got.patient.age) if got.patient.age is not None else None,
+        "sex": got.patient.sex,
+        "date": got.patient.date.isoformat() if got.patient.date else None,
+    }
+
+
+def _doubt(raw: RawResult) -> str:
+    """Why a row read off a scan needs a second look, or "" when nothing stands out.
+
+    OCR most often loses a decimal point: 8.6 becomes 86. That usually leaves a
+    value no person could have, or a range that no longer fits its unit, and
+    both are caught here. Anything that would set off the urgent message is
+    pointed out too, because that is the costliest misread.
+    """
+    observation, why = to_observation(raw)
+    if observation is None:
+        if "unit" in (why or "") and "range" not in (why or ""):
+            return "The unit, as read, is missing or not one Labby knows. Check it against the picture."
+        return ("As read, this does not fit this test, so a digit or the decimal point is "
+                "probably wrong. Check it against the picture.")
+    printed = parse_range(raw.range_text) if raw.range_text else None
+    if raw.range_text and printed is None:   # "211 - 911" read as "211-91"
+        return "The range could not be read as printed, so a digit was probably missed. Check it."
+    value = parse_number(raw.value_text)
+    if printed and value is not None:
+        low, high = printed
+        if (high and value > 4 * high) or (low and value < low / 4):
+            return "This is far outside its range. Make sure the decimal point is right."
+    if classify(observation).tier is Tier.CRITICAL:
+        return "As read, this would be an urgent result. Check it closely."
+    return ""
 
 
 # ------------------------------------------- values typed, corrected, reopened
@@ -393,6 +493,9 @@ async def bad_record(request: Request, exc: BadRecord):
 
 @app.exception_handler(RequestValidationError)
 async def bad_form(request: Request, exc: RequestValidationError):
+    if request.url.path == "/api/lines":
+        return JSONResponse({"error": "invalid", "message": "Send the lines read from the "
+                             "scan, at most 3000, each with its page."}, status_code=422)
     if request.url.path.startswith("/api/"):
         return JSONResponse({"error": "invalid", "message": "Send one PDF in the form "
                              "field named report."}, status_code=422)

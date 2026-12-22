@@ -1,0 +1,38 @@
+{#- The values form, shared by "type your values in", "correct a value" and the
+    check after a scan has been read. Every row posts to /values. -#}
+{% macro styles() %}
+.sheet{padding:clamp(20px,3vw,34px)}
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:14px;margin-bottom:30px}
+.heads,.line{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr);gap:10px}
+.heads{padding:0 2px 8px;font-size:14px;color:var(--text-3)}
+.line{margin-bottom:10px}
+.line .field>span{display:none}
+@media (max-width:760px){
+  .who{grid-template-columns:1fr 1fr}.who .field:last-child{grid-column:1/3}
+  .heads{display:none}.line{grid-template-columns:1fr 1fr;padding:16px 0;margin:0;border-top:1px solid var(--hair)}
+  .line .field:first-child{grid-column:1/3}.line .field>span{display:inline}.line .field:last-child{grid-column:1/3}
+}
+{% endmacro %}
+
+{% macro who(age=none, sex=none, when=none) %}
+<div class="who">
+  <label class="field">Age in years<input class="in" name="age" inputmode="numeric" maxlength="3" value="{{ age if age is not none else '' }}"></label>
+  <label class="field">Sex<select class="in" name="sex">
+    <option value="">Not given</option>
+    {% for v in ('female', 'male') %}<option value="{{ v }}"{% if sex == v %} selected{% endif %}>{{ v|capitalize }}</option>{% endfor %}
+  </select></label>
+  <label class="field">Date of the test<input class="in" type="date" name="when" value="{{ when or '' }}"></label>
+</div>
+<div class="heads" aria-hidden="true"><span>Test</span><span>Result</span><span>Unit</span><span>Range on the report</span></div>
+{% endmacro %}
+
+{% macro line(label='', value='', unit='', limits='') %}
+<div class="line">
+  <label class="field"><span>Test</span><input class="in" name="label" list="names" maxlength="160" aria-label="Test" value="{{ label }}" autocomplete="off"></label>
+  <label class="field"><span>Result</span><input class="in" name="value" maxlength="40" aria-label="Result" value="{{ value }}" autocomplete="off"></label>
+  <label class="field"><span>Unit</span><input class="in" name="unit" maxlength="60" aria-label="Unit" value="{{ unit }}" autocomplete="off"></label>
+  <label class="field"><span>Range on the report</span><input class="in" name="limits" maxlength="120" aria-label="Range on the report" placeholder="13.0 - 17.0" value="{{ limits }}" autocomplete="off"></label>
+</div>
+{% endmacro %}
+
+{% macro names(specs) %}<datalist id="names">{% for s in specs %}<option value="{{ s.display }}">{% endfor %}</datalist>{% endmacro %}

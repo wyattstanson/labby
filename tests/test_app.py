@@ -89,14 +89,14 @@ class TestRejections:
         assert r.status_code == 400
         assert "larger than" in r.text
 
-    def test_scanned_pdf_is_refused_with_an_explanation(self, client, tmp_path):
+    def test_scanned_pdf_is_sent_back_to_be_read_on_the_device(self, client, tmp_path):
         path = tmp_path / "scan.pdf"
         c = canvas.Canvas(str(path), pagesize=A4)
         c.rect(40, 400, 500, 300, fill=1, stroke=0)
         c.save()
         r = upload(client, path.read_bytes())
-        assert r.status_code == 415
-        assert "scanned image" in r.text
+        assert r.status_code == 200
+        assert "read here, on your device" in r.text
 
     def test_missing_field_is_a_validation_error(self, client):
         assert client.post("/analyse").status_code == 422

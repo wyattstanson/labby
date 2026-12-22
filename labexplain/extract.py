@@ -25,9 +25,9 @@ know or the unit is one we recognise. That is what keeps "Reported: 02/12/2026"
 and "Page 1 of 2" out of the results. A line that names a known test but still
 cannot be read is handed back separately, so the user hears about it.
 
-Scanned reports are out of scope here. `read_pdf` says when a PDF has no text
-layer, and the caller is expected to tell the user that rather than pretend
-the report was empty.
+A scanned report has no text layer. `read_pdf` says so, and the caller must not
+pretend the report was empty. The website reads scans with OCR in the visitor's
+browser and sends the lines back to `read_lines`, the same rules as here.
 """
 from __future__ import annotations
 
@@ -118,6 +118,13 @@ class Extracted:
     patient: Patient = field(default_factory=Patient)
     has_text: bool = False
     pages: int = 0
+    #: Which input line each row, and each unread line, came from.
+    row_lines: list[int] = field(default_factory=list)
+    unread_lines: list[int] = field(default_factory=list)
+
+
+#: (page, text, (x0, top, x1, bottom)) for one line of a page.
+Line = tuple[int, str, tuple[float, float, float, float]]
 
 
 # ------------------------------------------------------------------ numbers
@@ -419,11 +426,10 @@ def read_pdf(source: str | Path | BinaryIO, password: str | None = None,
     `has_text` False and no rows, which the caller must treat as "could not
     read this file", never as "this report had no results".
     """
-    out = Extracted()
-    lines: list[tuple[int, str, tuple[float, float, float, float]]] = []
+    lines: list[Line] = []
     with _open(source, password) as pdf:
         try:
-            out.pages = len(pdf.pages)
+            pages = len(pdf.pages)
             for page_no, page in enumerate(pdf.pages[:MAX_PAGES], start=1):
                 for line in page.extract_text_lines():
                     box = (line["x0"], line["top"], line["x1"], line["bottom"])
@@ -433,15 +439,28 @@ def read_pdf(source: str | Path | BinaryIO, password: str | None = None,
             if _is_password_error(exc):
                 raise PasswordNeeded(wrong=bool(password)) from exc
             raise DamagedPdf(str(exc)) from exc
+    out = read_lines(lines, sex=sex)
+    out.pages = pages
+    return out
 
+
+def read_lines(lines: list[Line], sex: str | None = None) -> Extracted:
+    """Rows, unread lines and the patient from lines already taken off a page.
+
+    The PDF's own text layer and OCR of a scan both end up here, so a scanned
+    row is held to exactly the same rules as a printed one.
+    """
+    out = Extracted()
     out.has_text = any(text.strip() for _, text, _ in lines)
     out.patient = read_patient([text for _, text, _ in lines])
-    for page_no, text, box in lines:
+    for index, (page_no, text, box) in enumerate(lines):
         row = parse_line(text, page_no, box, sex=sex or out.patient.sex)
         if row is not None:
             out.rows.append(row)
+            out.row_lines.append(index)
         elif near_miss(text):
             out.unread.append(" ".join(text.split()))
+            out.unread_lines.append(index)
     return out
 
 

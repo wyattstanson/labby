@@ -49,7 +49,7 @@ class TestAnalyse:
             assert analyse(FIXTURES / f"{name}.pdf").has_critical is False
 
     def test_scanned_report_is_refused_clearly(self, scanned_pdf):
-        with pytest.raises(UnreadableReport, match="scanned image"):
+        with pytest.raises(UnreadableReport, match="scanned picture"):
             analyse(scanned_pdf)
 
     def test_a_scan_is_not_reported_as_an_empty_report(self, scanned_pdf):

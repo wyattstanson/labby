@@ -1,5 +1,9 @@
 # Core pipeline
 pdfplumber==0.11.11
+# Drawing the pages of a scan, to be read in the visitor's browser.
+# pdfplumber pulls both in already; they are pinned because Labby uses them directly.
+pypdfium2==5.15.2
+Pillow==13.0.0
 
 # Web prototype
 fastapi==0.165.0

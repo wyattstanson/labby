@@ -32,7 +32,7 @@ COMPLAINTS: tuple[Complaint, ...] = (
               "No price and no account."),
     Complaint("Crashes and errors", 26, 25, 8,
               "The app fails and gives no reason.",
-              "Locked, scanned, damaged and oversized files each get their own message and a way forward."),
+              "Scans are read on your device; locked, damaged and oversized files each get their own message and a way forward."),
     Complaint("Trends over time", 25, 14, 10,
               "Old reports cannot be lined up with new ones.",
               "Compare up to six PDFs at once, or keep reports in your own browser and chart every test."),

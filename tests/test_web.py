@@ -43,6 +43,21 @@ def pdf(*lines, password=None, pages=1) -> bytes:
     return buf.getvalue()
 
 
+def scan_pdf(pages=1) -> bytes:
+    """A PDF that is only pictures of pages, like an office copier makes."""
+    from PIL import Image, ImageDraw
+    images = []
+    for n in range(pages):
+        image = Image.new("L", (1240, 1754), 255)
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((100, 200 + n * 10, 900, 230 + n * 10), fill=0)
+        draw.text((100, 300), "Haemoglobin 11.4 g/dL 13.0 - 17.0", fill=0)
+        images.append(image)
+    buf = io.BytesIO()
+    images[0].save(buf, "PDF", resolution=150, save_all=True, append_images=images[1:])
+    return buf.getvalue()
+
+
 def send(client, *files, url="/analyse", **data):
     return client.post(url, data=data, files=[
         ("report", (f"r{i}.pdf", f, "application/pdf")) for i, f in enumerate(files)])
@@ -68,6 +83,7 @@ class TestEveryNewPage:
             "trends": client.post("/trends", data={"records": many}),
             "locked": send(client, pdf(HB, password="x1")),
             "child": send(client, pdf("Age/Sex: 7 Y / F", HB)),
+            "scan": send(client, scan_pdf()),
         }
 
     def test_they_all_render(self, bodies):
@@ -146,13 +162,16 @@ class TestAwkwardFiles:
         r = send(client, pdf(HB, pages=MAX_PAGES + 2))
         assert r.status_code == 200 and "only its first pages were read" in r.text
 
-    def test_a_scan_is_pointed_at_manual_entry(self, client):
+    def test_a_scan_is_sent_back_as_pictures_to_read(self, client):
         buf = io.BytesIO()
         c = canvas.Canvas(buf)
         c.rect(10, 10, 300, 300, fill=1)
         c.save()
         r = send(client, buf.getvalue())
-        assert r.status_code == 415 and 'href="/enter"' in r.text
+        assert r.status_code == 200 and "Reading your scan" in r.text
+        assert r.text.count('src="data:image/jpeg;base64,') == 1
+        # If nothing can be read, typing the values in is the way forward
+        assert 'href="/enter"' in r.text
 
     def test_a_row_that_cannot_be_read_is_shown(self, client):
         r = send(client, pdf(HB, "ESR 22 ?? mm garbled 0"))

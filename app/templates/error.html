@@ -27,8 +27,8 @@
         <button class="pill">Open it</button>
       </form>
       {% elif kind == 'scan' %}
-      <p class="msg">Ask your lab for the digital PDF, which they can usually send again, or copy the numbers in by hand.</p>
-      <div class="ctas"><a class="pill" href="/enter">Type the values in</a><a class="pill pill-o" href="/#upload">Upload another<small>a digital PDF</small></a></div>
+      <p class="msg">Scans are read one at a time, on your device. Upload it on its own to have it read, or type the values in.</p>
+      <div class="ctas"><a class="pill" href="/#upload">Upload it on its own</a><a class="pill pill-o" href="/enter">Type the values in</a></div>
       {% elif kind == 'empty' %}
       <div class="ctas"><a class="pill" href="/enter">Type the values in</a></div>
       {% elif kind == 'gone' %}

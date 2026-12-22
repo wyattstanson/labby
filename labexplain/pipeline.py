@@ -40,7 +40,8 @@ _MINOR_REASON = ("adult limits do not apply to a child or teenager, so this is "
 
 
 class UnreadableReport(Exception):
-    """The file carries no text layer, so nothing can be read from it."""
+    """The file carries no text layer. The website reads it with OCR in the
+    browser; everything else has to refuse it."""
 
 
 _READING_ORDER = {Tier.CRITICAL: 0, Tier.OUT_OF_RANGE: 1, Tier.BORDERLINE: 2,
@@ -137,8 +138,7 @@ def analyse(source: str | Path | BinaryIO, explainer: Explainer | None = None,
     got = read_pdf(source, password=password, sex=sex)
     if not got.has_text:
         raise UnreadableReport(
-            f"{label} looks like a scanned image rather than a digital "
-            f"report. Reading scans is not supported yet."
+            f"{label} is a scanned picture of a report, with no text in it."
         )
     patient = replace(got.patient, age=age if age is not None else got.patient.age,
                       sex=sex or got.patient.sex)

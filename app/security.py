@@ -29,7 +29,16 @@ def _policy(nonce: str) -> str:
         "default-src 'none'", f"script-src 'nonce-{nonce}'",
         "style-src 'self' 'unsafe-inline'", "img-src 'self' data:",
         "font-src 'self'", "media-src 'self'", "connect-src 'self'",
-        "form-action 'self'", "base-uri 'none'", "frame-ancestors 'none'"))
+        "worker-src 'self'", "form-action 'self'", "base-uri 'none'",
+        "frame-ancestors 'none'"))
+
+
+#: The OCR worker runs with the policy sent alongside its own script. It loads
+#: its engine with importScripts, which cannot carry a nonce, and compiles
+#: WebAssembly. It still cannot reach any other site.
+_OCR = "/static/ocr/"
+_OCR_POLICY = ("default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; "
+               "connect-src 'self'")
 
 
 class Guard:
@@ -54,7 +63,8 @@ class Guard:
                 headers = MutableHeaders(scope=message)
                 for name, value in _FIXED.items():
                     headers[name] = value
-                headers["Content-Security-Policy"] = _policy(nonce)
+                headers["Content-Security-Policy"] = (
+                    _OCR_POLICY if scope["path"].startswith(_OCR) else _policy(nonce))
                 if static:
                     headers.setdefault("Cache-Control", "public, max-age=86400")
                 else:

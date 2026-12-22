@@ -27,7 +27,7 @@ page. What it changed:
 | --- | --- |
 | Numbers with no explanation | 74 tests described in plain words, in two languages |
 | Paywalls, logins, phone numbers, sales calls | No price, no account, nothing to fill in |
-| "Something went wrong" | Locked, scanned, damaged and oversized files each get their own message and a way forward |
+| "Something went wrong" | Scans are read on your device; locked, damaged and oversized files each get their own message and a way forward |
 | No way to compare with last time | Up to six PDFs at once, or reports saved in your own browser |
 | Wrong values on screen | Every card shows the printed line it came from, related values are cross-checked, and any can be corrected |
 | Panic over tiny deviations | Says how far outside a value is, and when a repeat could land on the other side |
@@ -37,6 +37,12 @@ page. What it changed:
 - **Reads** text PDFs from many layouts, including Indian units such as
   `/cumm` and `lakhs/cumm`, SI units, separate ranges for men and women, and
   password-protected files.
+- **Reads scans** in the visitor's own browser, with Tesseract compiled to
+  WebAssembly and served from this site. The server only turns the pages into
+  pictures. The lines that come back go through the same rules as printed text,
+  and the person checks every number against a strip of the picture before
+  anything is judged. Rows that look misread, such as a range that runs
+  backwards or a value far outside its range, are marked for a closer look.
 - **Judges** against the lab's own range first, then published guideline bands.
   Values past a critical limit get a fixed "seek care today" notice, with no
   lifestyle tips beside it.
@@ -73,6 +79,14 @@ Read that with care. The layouts were drawn by the person who wrote the reader,
 and the reader was corrected until it passed, so this is a regression test and
 not an accuracy claim. How it does on real labs' PDFs has not been measured yet.
 
+Scans have their own test: 22 of the same reports printed to pictures at 300
+dpi, tilted, blurred, speckled and saved as JPEG, then read by the real page in
+headless Chrome. Of 336 results, 281 (84%) came out exactly right. 15 came
+back with a name too garbled to recognise, and 40 had a digit, decimal point or
+unit wrong. All 40 were marked for a closer look. Reading took 3 to 9 seconds a
+page on a laptop. That is why nothing read off a scan is judged until a person
+has checked it.
+
 ## How a value gets its colour
 
 1. **Critical limits** come first and are never overridden. The explanation
@@ -105,8 +119,9 @@ apply.
 - **No clinician has reviewed the critical limits or the Hindi text.** Both
   pages say so until someone has. `CLINICAL_REVIEW_PENDING` gates the notice.
 - **Not yet tested on real lab PDFs**, only on synthetic ones.
-- **No scans or photos.** They are refused with a reason and a form for typing
-  the values in.
+- **Scans need checking.** About one row in six is missed or misread, mostly
+  a lost decimal point. Handwriting is not read, and neither are photos; both
+  can be typed in. Scan reading has not been tried in Safari or on phones.
 - It describes results. It does not diagnose, and never suggests a drug or dose.
 
 ## Run it
@@ -130,6 +145,7 @@ GitHub and redeploys the site.
 ```
 labexplain/        the engine: no web code, no network
   extract.py       pdfplumber lines -> rows, read from the right
+  scan.py          pages of a scan -> pictures, for OCR in the browser
   units.py         unit spellings -> canonical; unknown means refuse
   parameters.py    74 tests: aliases, units, LOINC, critical limits, bands
   classify.py      the arithmetic that sets every colour
@@ -145,6 +161,7 @@ labexplain/        the engine: no web code, no network
   export.py        CSV, FHIR, text, JSON
   evidence.py      the research behind it
 app/               FastAPI, server-rendered pages, no build step
+  static/ocr/      Tesseract.js 7 files, served from here; README has sources
 tools/             benchmark.py, make_fixtures.py, demo.py
 tests/
 ```
