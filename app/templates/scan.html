@@ -79,6 +79,7 @@
 
 {% block scripts %}
 <script nonce="{{ request.state.nonce }}" src="/static/ocr/tesseract.min.js"></script>
+<script nonce="{{ request.state.nonce }}" src="/static/dots.js"></script>
 <script nonce="{{ request.state.nonce }}">
 (function () {
   'use strict';
@@ -100,18 +101,31 @@
   var simd = typeof WebAssembly === 'object' && WebAssembly.validate(new Uint8Array(
     [0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
 
-  function words(data) {
+  /* Each word's text, with any decimal point Tesseract folded into a digit
+     put back from the picture (see /static/dots.js). */
+  function words(data, read) {
     var out = [];
     (data.blocks || []).forEach(function (b) {
       (b.paragraphs || []).forEach(function (p) {
         (p.lines || []).forEach(function (l) {
           (l.words || []).forEach(function (w) {
-            if (w.text && w.text.trim()) out.push({text: w.text, confidence: w.confidence, bbox: w.bbox});
+            if (w.text && w.text.trim()) {
+              out.push({text: LabbyDots.fix(w, read), confidence: w.confidence, bbox: w.bbox});
+            }
           });
         });
       });
     });
     return out;
+  }
+
+  /* Pixels of a page picture, for checking a word against the scan. */
+  function reader(img) {
+    var c = document.createElement('canvas');
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    var cx = c.getContext('2d', {willReadFrequently: true});
+    cx.drawImage(img, 0, 0);
+    return function (x, y, w, h) { return cx.getImageData(x, y, w, h); };
   }
 
   /* Words into lines, the way the PDF reader groups printed text: by height on
@@ -226,7 +240,7 @@
     for (current = 0; current < pages.length; current++) {
       say('Reading page ' + (current + 1) + ' of ' + pages.length + '.', current / pages.length);
       var res = await worker.recognize(pages[current], {}, {blocks: true, text: false});
-      lines = lines.concat(group(words(res.data), current + 1));
+      lines = lines.concat(group(words(res.data, reader(pages[current])), current + 1));
     }
     await worker.terminate();
     say('Matching what was read against the tests Labby knows.', 1);

@@ -43,6 +43,8 @@ page. What it changed:
   and the person checks every number against a strip of the picture before
   anything is judged. Rows that look misread, such as a range that runs
   backwards or a value far outside its range, are marked for a closer look.
+  Tesseract often folds a decimal point into the digit beside it ("4.5 - 5.5"
+  becomes "45-55"); the page puts it back only where the picture shows a dot.
 - **Judges** against the lab's own range first, then published guideline bands.
   Values past a critical limit get a fixed "seek care today" notice, with no
   lifestyle tips beside it.
@@ -81,9 +83,10 @@ not an accuracy claim. How it does on real labs' PDFs has not been measured yet.
 
 Scans have their own test: 22 of the same reports printed to pictures at 300
 dpi, tilted, blurred, speckled and saved as JPEG, then read by the real page in
-headless Chrome. Of 336 results, 281 (84%) came out exactly right. 15 came
-back with a name too garbled to recognise, and 40 had a digit, decimal point or
-unit wrong. All 40 were marked for a closer look. Reading took 3 to 9 seconds a
+headless Chrome. Of 336 results, 319 (95%) came out exactly right. 15 came
+back with a name too garbled to recognise, and 2 had a digit wrong. Both were
+marked for a closer look. Before lost decimal points were put back from the
+picture, 281 (84%) were right and 40 were wrong. Reading took 3 to 9 seconds a
 page on a laptop. That is why nothing read off a scan is judged until a person
 has checked it.
 
@@ -119,9 +122,10 @@ apply.
 - **No clinician has reviewed the critical limits or the Hindi text.** Both
   pages say so until someone has. `CLINICAL_REVIEW_PENDING` gates the notice.
 - **Not yet tested on real lab PDFs**, only on synthetic ones.
-- **Scans need checking.** About one row in six is missed or misread, mostly
-  a lost decimal point. Handwriting is not read, and neither are photos; both
-  can be typed in. Scan reading has not been tried in Safari or on phones.
+- **Scans need checking.** About one row in twenty is missed or misread,
+  mostly a name too garbled to recognise. Handwriting is not read, and
+  neither are photos; both can be typed in. Scan reading has not been tried
+  in Safari or on phones.
 - It describes results. It does not diagnose, and never suggests a drug or dose.
 
 ## Run it
@@ -162,6 +166,7 @@ labexplain/        the engine: no web code, no network
   evidence.py      the research behind it
 app/               FastAPI, server-rendered pages, no build step
   static/ocr/      Tesseract.js 7 files, served from here; README has sources
+  static/dots.js   puts back decimal points Tesseract folds into a digit
 tools/             benchmark.py, make_fixtures.py, demo.py
 tests/
 ```
