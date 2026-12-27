@@ -4,9 +4,9 @@ Upload the PDF your lab sent you. Labby checks every value against the range
 printed on that report, explains it in plain English or Hindi, and tells you
 what really changed since last time.
 
-**Live:** https://labby-yi9b.onrender.com (free hosting that sleeps when idle,
-so the first visit can take a minute). No PDF to hand? Open
-[`/sample`](https://labby-yi9b.onrender.com/sample).
+**Live:** https://labby-yi9b.onrender.com (free hosting, kept awake by a visit
+every five minutes; if it has slept, the first visit takes a minute). No PDF to
+hand? Open [`/sample`](https://labby-yi9b.onrender.com/sample).
 
 ![A sample report](docs/report.jpg)
 
@@ -142,7 +142,10 @@ On Windows keep the virtual environment at a short path: long paths break DLL
 loading inside it.
 
 `render.yaml` is a Render Blueprint. Pushing to `master` runs the tests on
-GitHub and redeploys the site.
+GitHub and redeploys the site. `.github/workflows/keep-awake.yml` visits the
+site every five minutes so Render's free plan doesn't put it to sleep. Awake all
+month, it uses 744 of the 750 free hours Render gives a workspace, so it must be
+the only free service there.
 
 ## Layout
 
