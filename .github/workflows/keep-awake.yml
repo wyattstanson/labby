@@ -3,10 +3,10 @@ name: keep awake
 # Render's free plan puts the site to sleep after 15 minutes without a visit,
 # and waking it takes about a minute. A visit every 5 minutes keeps it up.
 # GitHub can delay or drop scheduled runs, so the site may still sleep now
-# and then. Off the top of the hour, when GitHub is busiest.
+# and then.
 on:
   schedule:
-    - cron: "3-58/5 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions: {}
