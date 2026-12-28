@@ -33,6 +33,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from starlette.formparsers import MultiPartParser
 
+from app.awake import lifespan
 from app.records import (MAX_ROWS, BadRecord, Record, Row, parse_record,
                          parse_records, to_record)
 from app.security import Guard
@@ -108,7 +109,8 @@ def printed_differently(f: Finding) -> bool:
     return bool(raw.unit_text) and normalise_unit(raw.unit_text) != f.unit
 
 
-app = FastAPI(title="Labby", docs_url=None, redoc_url=None, openapi_url=None)
+app = FastAPI(title="Labby", docs_url=None, redoc_url=None, openapi_url=None,
+              lifespan=lifespan)
 app.add_middleware(Guard, max_body=MAX_BODY)
 app.mount("/static", StaticFiles(directory=str(STATIC)), name="static")
 templates = Jinja2Templates(directory=str(BASE / "templates"))

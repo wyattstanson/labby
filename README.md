@@ -4,9 +4,9 @@ Upload the PDF your lab sent you. Labby checks every value against the range
 printed on that report, explains it in plain English or Hindi, and tells you
 what really changed since last time.
 
-**Live:** https://labby-yi9b.onrender.com (free hosting, kept awake by a visit
-every five minutes; if it has slept, the first visit takes a minute). No PDF to
-hand? Open [`/sample`](https://labby-yi9b.onrender.com/sample).
+**Live:** https://labby-yi9b.onrender.com (free hosting that keeps itself awake;
+if it has slept anyway, the first visit takes a minute). No PDF to hand? Open
+[`/sample`](https://labby-yi9b.onrender.com/sample).
 
 ![A sample report](docs/report.jpg)
 
@@ -142,10 +142,11 @@ On Windows keep the virtual environment at a short path: long paths break DLL
 loading inside it.
 
 `render.yaml` is a Render Blueprint. Pushing to `master` runs the tests on
-GitHub and redeploys the site. `.github/workflows/keep-awake.yml` visits the
-site every five minutes so Render's free plan doesn't put it to sleep. Awake all
-month, it uses 744 of the 750 free hours Render gives a workspace, so it must be
-the only free service there.
+GitHub and redeploys the site. Render's free plan sleeps after 15 idle minutes,
+so on Render the app visits its own front page every ten minutes
+(`app/awake.py`); `.github/workflows/keep-awake.yml` wakes it if it sleeps
+anyway. Awake all month, it uses 744 of the 750 free hours Render gives a
+workspace, so it must be the only free service there.
 
 ## Layout
 
@@ -168,6 +169,7 @@ labexplain/        the engine: no web code, no network
   export.py        CSV, FHIR, text, JSON
   evidence.py      the research behind it
 app/               FastAPI, server-rendered pages, no build step
+  awake.py         on Render, visits itself so the free plan doesn't sleep
   static/ocr/      Tesseract.js 7 files, served from here; README has sources
   static/dots.js   puts back decimal points Tesseract folds into a digit
 tools/             benchmark.py, make_fixtures.py, demo.py
