@@ -126,6 +126,9 @@ apply.
   mostly a name too garbled to recognise. Handwriting is not read, and
   neither are photos; both can be typed in. Scan reading has not been tried
   in Safari or on phones.
+- **Results written in words are not explained**, such as microbiology stains
+  and cultures ("Negative", "No growth"). The page says so instead of showing
+  an empty report.
 - It describes results. It does not diagnose, and never suggests a drug or dose.
 
 ## Run it

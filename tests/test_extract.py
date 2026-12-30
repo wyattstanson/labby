@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from labexplain.classify import classify
-from labexplain.extract import (extract_raw_results, has_text_layer, parse_line,
+from labexplain.extract import (extract_raw_results, has_text_layer, looks_like,
+                                parse_line, read_lines,
                                 parse_range, to_observation)
 from labexplain.models import RangeSource, RawResult, Tier
 
@@ -202,3 +203,29 @@ class TestEndToEnd:
                 finding = classify(obs)
                 assert str(round(obs.value, 2)).rstrip("0").rstrip(".") in \
                     finding.reason.replace(",", "") or f"{obs.value:g}" in finding.reason
+
+
+class TestLooksLike:
+    """With no rows read, say what kind of report it is when that is clear."""
+
+    MICRO = ["Institute of Microbiology", "GRAM STAIN (Sputum)", "Result Negative",
+             "Culture: No growth after 48 hours of incubation.",
+             "AFB smear: No acid fast bacilli seen."]
+
+    def test_microbiology_report(self):
+        assert looks_like(self.MICRO) == "microbiology"
+
+    def test_one_stray_word_is_not_enough(self):
+        assert looks_like(["Please bring the culture report next time."]) is None
+        assert looks_like(["Cultures", "culture"]) is None   # one word, two spellings
+
+    def test_letter_is_nothing_in_particular(self):
+        assert looks_like(["Dear patient,", "Your appointment is on Monday."]) is None
+
+    def test_set_only_when_no_rows_were_read(self):
+        lines = [(1, t, (0, 0, 1, 1)) for t in self.MICRO]
+        assert read_lines(lines).looks_like == "microbiology"
+        lines.append((1, "Haemoglobin 13.5 g/dL 13.0 - 17.0", (0, 0, 1, 1)))
+        got = read_lines(lines)
+        assert len(got.rows) == 1 and got.looks_like is None
+

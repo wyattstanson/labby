@@ -72,6 +72,8 @@ class Report:
     chance: str | None = None
     #: eGFR could be worked out if the reader told us their age and sex.
     wants_age_and_sex: bool = False
+    #: With no rows read, what kind of report it seems to be ("microbiology").
+    looks_like: str | None = None
 
     @property
     def counts(self) -> dict[str, int]:
@@ -142,8 +144,10 @@ def analyse(source: str | Path | BinaryIO, explainer: Explainer | None = None,
         )
     patient = replace(got.patient, age=age if age is not None else got.patient.age,
                       sex=sex or got.patient.sex)
-    return build_report(label, got.rows, explainer, patient=patient,
-                        unread=got.unread, pages=got.pages)
+    report = build_report(label, got.rows, explainer, patient=patient,
+                          unread=got.unread, pages=got.pages)
+    report.looks_like = got.looks_like
+    return report
 
 
 def build_report(label: str, rows: Sequence[RawResult],

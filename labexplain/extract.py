@@ -121,6 +121,8 @@ class Extracted:
     #: Which input line each row, and each unread line, came from.
     row_lines: list[int] = field(default_factory=list)
     unread_lines: list[int] = field(default_factory=list)
+    #: With no rows read, what kind of report it seems to be, if that is clear.
+    looks_like: str | None = None
 
 
 #: (page, text, (x0, top, x1, bottom)) for one line of a page.
@@ -461,7 +463,29 @@ def read_lines(lines: list[Line], sex: str | None = None) -> Extracted:
         elif near_miss(text):
             out.unread.append(" ".join(text.split()))
             out.unread_lines.append(index)
+    if not out.rows:
+        out.looks_like = looks_like([text for _, text, _ in lines])
     return out
+
+
+# Stain, culture and TB-test words. Their results are written in words
+# ("Negative", "No growth"), which no range can judge.
+_MICROBIOLOGY = re.compile(
+    r"\b(?:microbiology|cultures?|gram stain|afb|acid[- ]fast|koh|fung(?:al|us|i)|"
+    r"sensitivity|susceptibility|isolated|no growth|organisms?|bacilli|mtb|xpert|"
+    r"smears?)\b", re.IGNORECASE)
+
+
+def looks_like(lines: list[str]) -> str | None:
+    """Name the kind of report when no row could be read, so the reader is
+    told why instead of being shown an empty page.
+
+    Only "microbiology" so far, and only on two different stain or culture
+    words: one stray "culture" in a letter is not enough.
+    """
+    words = {m.group(0).lower().rstrip("s") for text in lines
+             for m in _MICROBIOLOGY.finditer(text)}
+    return "microbiology" if len(words) >= 2 else None
 
 
 def extract_raw_results(pdf_path: str | Path | BinaryIO) -> list[RawResult]:

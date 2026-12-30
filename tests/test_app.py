@@ -235,3 +235,58 @@ class TestBrand:
     def test_favicon_is_served_from_this_origin(self, client):
         r = client.get("/static/brand/favicon.svg")
         assert r.status_code == 200 and "svg" in r.headers["content-type"]
+
+
+def text_pdf(tmp_path, name, lines):
+    path = tmp_path / name
+    c = canvas.Canvas(str(path), pagesize=A4)
+    c.setFont("Helvetica", 10)
+    for i, line in enumerate(lines):
+        c.drawString(40, 760 - 18 * i, line)
+    c.save()
+    return path.read_bytes()
+
+
+class TestNothingToExplain:
+    """A PDF with text but no result Labby reads says why, instead of showing
+    an empty report with save buttons."""
+
+    MICRO = ["Institute of Microbiology", "GRAM STAIN (Sputum)", "Specimen Sputum",
+             "Result Negative", "Culture: No growth after 48 hours of incubation.",
+             "AFB smear: No acid fast bacilli seen."]
+    LETTER = ["Dear patient,", "Your appointment is on Monday at 10 am.",
+              "Please bring your previous reports."]
+
+    def test_microbiology_report_is_named(self, client, tmp_path):
+        r = upload(client, text_pdf(tmp_path, "m.pdf", self.MICRO), "stains.pdf")
+        assert r.status_code == 422
+        assert "Nothing here Labby can explain" in r.text
+        assert "stains.pdf looks like a microbiology report" in r.text
+        assert "Save in this browser" not in r.text
+
+    def test_other_text_gets_the_general_reason(self, client, tmp_path):
+        r = upload(client, text_pdf(tmp_path, "l.pdf", self.LETTER), "letter.pdf")
+        assert r.status_code == 422
+        assert "letter.pdf has text in it, but no results Labby can read" in r.text
+        assert "microbiology" not in r.text
+
+    def test_a_known_test_it_could_not_read_still_shows_the_report(self, client, tmp_path):
+        r = upload(client, text_pdf(tmp_path, "u.pdf", ["Haemoglobin 13..5 g/dL"]))
+        assert r.status_code == 200
+        assert "Haemoglobin 13..5 g/dL" in r.text
+
+    def test_one_empty_file_among_several_is_named(self, client, tmp_path):
+        files = [("report", ("lipids.pdf", pdf_bytes("lab_b_lipid"), "application/pdf")),
+                 ("report", ("letter.pdf", text_pdf(tmp_path, "l.pdf", self.LETTER),
+                             "application/pdf"))]
+        r = client.post("/analyse", files=files)
+        assert r.status_code == 422
+        assert "letter.pdf has text in it" in r.text
+
+    def test_api_says_nothing_to_explain(self, client, tmp_path):
+        r = client.post("/api/analyse", files={"report": (
+            "stains.pdf", text_pdf(tmp_path, "m.pdf", self.MICRO), "application/pdf")})
+        assert r.status_code == 422
+        assert r.json()["error"] == "nothing"
+        assert "microbiology report" in r.json()["message"]
+

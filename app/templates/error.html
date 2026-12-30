@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% set titles = {'locked': 'This report is locked', 'scan': 'This one is a picture', 'damaged': 'That file is incomplete',
-                 'missing': 'Nothing here', 'empty': 'Nothing to read yet', 'gone': 'This page is not kept'} %}
+                 'missing': 'Nothing here', 'empty': 'Nothing to read yet', 'gone': 'This page is not kept',
+                 'nothing': 'Nothing here Labby can explain'} %}
 {% block title %}{{ titles.get(kind, 'Could not read that file') }}{% endblock %}
 {% block head %}
 <style>

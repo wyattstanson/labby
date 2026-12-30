@@ -266,7 +266,7 @@ async def _read(upload: UploadFile, password: str, age: float | None,
     work = partial(analyse, io.BytesIO(data), name=name, password=password or None,
                    age=age, sex=sex)
     try:
-        return await anyio.to_thread.run_sync(work, limiter=_PARSING)
+        read = await anyio.to_thread.run_sync(work, limiter=_PARSING)
     except PasswordNeeded as exc:
         if exc.wrong:
             return _Problem(f"That password did not open {name}.", 401, "locked")
@@ -287,6 +287,22 @@ async def _read(upload: UploadFile, password: str, age: float | None,
         return _Problem(f"{name} starts like a PDF but could not be opened. It may have "
                         f"been cut short while downloading, so try downloading it again.",
                         422, "damaged")
+    if not read.rows_read and not read.unread:
+        # An empty report page would look like Labby failed. Say why instead.
+        return _Problem(_nothing_to_explain(name, read.looks_like), 422, "nothing")
+    return read
+
+
+def _nothing_to_explain(name: str, looks_like: str | None) -> str:
+    if looks_like == "microbiology":
+        return (f"{name} looks like a microbiology report, with stains and cultures. "
+                f"Their results are written in words, such as \u201cNegative\u201d or "
+                f"\u201cnot detected\u201d, and Labby only explains results printed as a "
+                f"number with a range, like most blood tests. The doctor who asked for "
+                f"these tests can say what they mean for you.")
+    return (f"{name} has text in it, but no results Labby can read. Labby explains "
+            f"results printed as a number with a range, like most blood tests, and "
+            f"found none here.")
 
 
 def _reject(data: bytes) -> str | None:
